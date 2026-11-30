@@ -120,7 +120,7 @@
 	const members = $derived(shown.map(member));
 	const covered = $derived(coverage(effects, members));
 	const roleCounts = $derived(roles(classes, members));
-	// The summary is the raid-wide effects; a group-only one shows in the groups that have it.
+	// The summary is the raid-wide effects, then each group's group-only ones.
 	const raidWide = $derived(covered.filter((c) => c.effect.scope === 'raid'));
 	const shared = $derived(
 		contention(
@@ -338,7 +338,6 @@
 		{#if saving}<p class="muted small">Saving...</p>{/if}
 		<div class="groups">
 			{#each groupNumbers as group (group)}
-				{@const buffs = partyBuffs(group)}
 				<div class="group">
 					<h4>Group {group}</h4>
 					<ol>
@@ -372,20 +371,6 @@
 							</li>
 						{/each}
 					</ol>
-					<p class="party">
-						{#if buffs.length === 0}
-							<span class="muted">No group buffs</span>
-						{:else}
-							{#each buffs as c (c.effect.slug)}
-								<span
-									class="buff"
-									class:improved={c.improved}
-									title={[providerNames(c), c.effect.note].filter(Boolean).join('. ')}
-									>{c.effect.name}</span
-								>
-							{/each}
-						{/if}
-					</p>
 				</div>
 			{/each}
 		</div>
@@ -431,6 +416,27 @@
 					</ul>
 				</section>
 			{/each}
+			<section>
+				<h4>Group buffs</h4>
+				<ul>
+					{#each groupNumbers as group (group)}
+						{@const buffs = partyBuffs(group)}
+						<li class="party">
+							<span class="muted">Group {group}</span>
+							{#each buffs as c (c.effect.slug)}
+								<span
+									class="buff"
+									class:improved={c.improved}
+									title={[providerNames(c), c.effect.note].filter(Boolean).join('. ')}
+									>{c.effect.name}</span
+								>
+							{:else}
+								<span class="muted">none</span>
+							{/each}
+						</li>
+					{/each}
+				</ul>
+			</section>
 		{/if}
 	</aside>
 </div>
@@ -622,12 +628,16 @@
 		color: var(--red-text);
 	}
 
-	.party {
+	.coverage li.party {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: 3px;
-		margin: 0;
 		font-size: var(--text-xs);
+	}
+
+	.party > .muted:first-child {
+		min-width: 3.75rem;
 	}
 
 	.buff {

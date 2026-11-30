@@ -289,8 +289,9 @@ the changes.
   stands in a group; there is no bench. Officers drag people in from the roster (or click one, then
   a free slot), move them between slots (onto someone swaps the two), switch the spec someone plays
   that night, and drag them back to the roster (or ×) to take them off; everyone sees the layout.
-  Each group lists the group-only buffs it has; alongside, what the raid brings: buffs, debuffs,
-  utility (combat resses, dispels, interrupts), and the roles.
+  Alongside, what the raid brings: the roles, buffs, debuffs, utility (combat resses, dispels,
+  interrupts), and last each group's group-only buffs; it is no taller than the groups, and
+  scrolls.
 - **The raid planner** (`/planner`): one raid week at a time, its raids grouped by zone (a
   lockout: every zone resets on the same day), each zone with one **bench** to the left of its
   raids: the guild's characters not in any of them, at 60 unless "Below level 60 too" is ticked,
