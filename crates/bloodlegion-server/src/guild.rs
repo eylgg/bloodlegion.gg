@@ -112,6 +112,10 @@ pub struct Settings {
     /// The faction the guild plays.
     #[serde(default)]
     pub faction: crate::wow::catalog::Faction,
+    /// The ruleset of the guild's realm, which the characters a roster upload names take when
+    /// nobody knows theirs; `None` while unset.
+    #[serde(default)]
+    pub ruleset: Option<crate::wow::Ruleset>,
     /// The guild's name in game (`BL`): a roster upload is the guild's when the addon saw it in a
     /// guild of this name. WoW gives addons a guild's name, not an id.
     #[serde(default = "default_guild_name")]
@@ -143,11 +147,13 @@ pub async fn set_settings(pool: &PgPool, settings: &Settings) -> Result<Settings
         time_zone,
         settings.default_raid_time,
         settings.faction,
+        settings.ruleset,
         guild_name,
     )
     .await?;
     // Another guild's name: who is in the guild is as its latest upload saw it.
     crate::characters::sync_in_guild(&mut tx).await?;
+    crate::characters::fill_roster_rulesets(&mut tx).await?;
     tx.commit().await?;
     Ok(saved)
 }
@@ -295,6 +301,7 @@ pub(crate) mod tests {
                 "time_zone": "America/New_York",
                 "default_raid_time": "20:00",
                 "faction": "horde",
+                "ruleset": null,
                 "guild_name": "BL"
             })
         );

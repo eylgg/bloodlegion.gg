@@ -449,6 +449,18 @@
 		}
 	}
 
+	/* Beside the groups, what the raid brings is no taller than they are and scrolls: sized to
+	   nothing, it leaves the row to the groups, then fills it. Below them (narrow) it is as tall
+	   as it is. */
+	@media (min-width: 60.0625rem) {
+		.coverage {
+			align-self: stretch;
+			height: 0;
+			min-height: 100%;
+			overflow-y: auto;
+		}
+	}
+
 	.layout {
 		display: flex;
 		flex-direction: column;

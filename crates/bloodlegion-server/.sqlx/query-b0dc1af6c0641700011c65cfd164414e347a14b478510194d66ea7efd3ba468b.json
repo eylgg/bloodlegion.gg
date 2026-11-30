@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        UPDATE guild_settings\n        SET time_zone = $1, default_raid_time = $2, faction = $3, guild_name = $4\n        RETURNING time_zone, default_raid_time, faction AS \"faction: Faction\", guild_name\n        ",
+  "query": "SELECT time_zone, default_raid_time, faction AS \"faction: Faction\",\n                  ruleset AS \"ruleset: Ruleset\", guild_name\n           FROM guild_settings",
   "describe": {
     "columns": [
       {
@@ -38,6 +38,17 @@
       },
       {
         "ordinal": 3,
+        "name": "ruleset: Ruleset",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "guild_settings",
+            "name": "ruleset"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
         "name": "guild_name",
         "type_info": "Text",
         "origin": {
@@ -49,19 +60,15 @@
       }
     ],
     "parameters": {
-      "Left": [
-        "Text",
-        "Time",
-        "Text",
-        "Text"
-      ]
+      "Left": []
     },
     "nullable": [
       false,
       false,
       false,
+      true,
       false
     ]
   },
-  "hash": "7c33af9dc8f1f6a9e3d6155f2ecf4c4c48c194ce0150a6b1aa5a5a6aa27a0402"
+  "hash": "b0dc1af6c0641700011c65cfd164414e347a14b478510194d66ea7efd3ba468b"
 }

@@ -267,12 +267,14 @@ the changes.
   higher is left alone and not listed (the armory lags a roster upload); anything else that
   differs is only listed, for an officer to fix.
 - **Rulesets**: Forever has rulesets instead of realms (Normal, PvP, Roleplay, RP-PvP, Hardcore).
-  A character's ruleset is null until someone knows it; nothing takes a guild's (there is no such
-  setting, only the guild's faction, whose races come first when picking one). Battle.net's
-  listing of an account's characters has no ruleset (nor a realm), nor does the addon's roster, so
-  the characters a sign-in lists without one and those an upload adds are looked up in the armory
-  right after (`battlenet::armory_rulesets`); one the armory does not have yet (below level 10)
-  stays unknown until an armory fill, or an officer picks it.
+  A character's ruleset is null until someone knows it. Battle.net's listing of an account's
+  characters has no ruleset (nor a realm), so the characters a sign-in lists without one are
+  looked up in the armory right after (`battlenet::armory_rulesets`); one the armory does not have
+  yet (below level 10) stays unknown until an armory fill, or an officer picks it. The one
+  exception is the guild's roster: its characters are on the guild's realm, so those a roster
+  upload names take the guild's ruleset (Administration's "Ruleset", `guild_settings.ruleset`,
+  unknown until a superuser sets it) when nobody knows theirs, on every upload and when the
+  setting is saved.
 - **Raids** are one night in a zone, with the characters who came and the loot they won. The zones,
   their sizes, and their bosses are a file in the repository
   (`crates/bloodlegion-server/data/raids.json`): Barrow Deeps (10), Hyjal Summit (20), and Onyxia's
@@ -377,11 +379,12 @@ the client keep them current:
    that character linked (a GUID, `Player-6934-005096AC`, ends in the id in hex), else by name (the
    roster shows `First Last`; any `-Realm` dropped, or the two names run together:
    `characters::roster`). It only ever raises a level, keeps the earliest time anyone saw a
-   character reach 60. It takes only the roster of the guild
+   character reach 60, and puts a matched character's class right when the site's differs from
+   the game's. It takes only the roster of the guild
    named in Administration's settings ("Name in game", `guild_settings.guild_name`, `BL` by
    default), so the site works for another guild by its name. A member
    no character matches is **added**: a new one is made with its name, class,
-   level, and Battle.net id, its ruleset unknown until the armory says, nobody playing it until someone claims it or a
+   level, and Battle.net id, the guild's ruleset, nobody playing it until someone claims it or a
    Battle.net sign-in links it (no race or sex until someone records them: the roster has neither). The
    client lists what it added, and any member it could not (a name or class the site does not
    take); those are also on the roster page for superusers ("Not added from the roster", from

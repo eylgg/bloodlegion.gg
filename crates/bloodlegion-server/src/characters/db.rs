@@ -216,6 +216,7 @@ pub async fn raise_level(
     name: &str,
     level: i16,
     reached_60_at: Option<OffsetDateTime>,
+    class: Option<&str>,
 ) -> sqlx::Result<Vec<LevelChange>> {
     sqlx::query_as!(
         LevelChange,
@@ -235,7 +236,9 @@ pub async fn raise_level(
             UPDATE characters c
             SET level = GREATEST(c.level, $2),
                 reached_60_at = CASE WHEN GREATEST(c.level, $2) = 60
-                                     THEN LEAST(c.reached_60_at, COALESCE($3, now())) END
+                                     THEN LEAST(c.reached_60_at, COALESCE($3, now())) END,
+                -- The game knows its class: one entered wrong is put right.
+                class = COALESCE($5, c.class)
             FROM old
             WHERE c.id = old.id
             RETURNING c.id, c.level, c.reached_60_at
@@ -250,6 +253,7 @@ pub async fn raise_level(
         level,
         reached_60_at,
         battlenet_id,
+        class,
     )
     .fetch_all(&mut *conn)
     .await
@@ -511,6 +515,25 @@ pub async fn changes(pool: &PgPool, ids: &[i64]) -> sqlx::Result<Vec<ChangeRow>>
     )
     .fetch_all(pool)
     .await
+}
+
+/// Gives the characters any roster upload named (on the guild's realm, so of its ruleset) the
+/// guild's ruleset when nobody knows theirs, once a superuser set it. How many it filled in.
+pub async fn fill_roster_rulesets(conn: &mut PgConnection) -> sqlx::Result<u64> {
+    Ok(sqlx::query!(
+        r#"
+        UPDATE characters c
+        SET ruleset = s.ruleset
+        FROM guild_settings s
+        WHERE c.ruleset IS NULL
+          AND s.ruleset IS NOT NULL
+          AND (EXISTS (SELECT FROM roster_members m WHERE m.character_id = c.id)
+               OR EXISTS (SELECT FROM roster_added a WHERE a.character_id = c.id))
+        "#
+    )
+    .execute(&mut *conn)
+    .await?
+    .rows_affected())
 }
 
 /// Sets each character's guild and rank in game from the latest upload of the guild in the

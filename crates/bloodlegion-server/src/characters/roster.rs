@@ -165,12 +165,18 @@ pub async fn apply(
             rank,
             rank_name: rank_name.clone(),
         };
+        let class = member
+            .class
+            .as_deref()
+            .and_then(|class| crate::wow::catalog::find(&class.trim().to_lowercase()))
+            .map(|class| class.slug);
         let found = super::db::raise_level(
             &mut tx,
             battlenet_id,
             &normalize(&member.name),
             member.level,
             member.reached_60_at,
+            class,
         )
         .await?;
         if !found.is_empty() {
@@ -235,6 +241,7 @@ pub async fn apply(
     )
     .await?;
     super::db::sync_in_guild(&mut tx).await?;
+    super::db::fill_roster_rulesets(&mut tx).await?;
     tx.commit().await?;
     Ok(RosterResult {
         upload_id,
@@ -842,6 +849,86 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn roster_characters_take_the_guilds_ruleset_and_the_games_class(pool: PgPool) {
+        use crate::wow::Ruleset;
+        let ey = member(&pool, "Ey", Rank::Officer).await;
+        // Entered by hand as a mage; the game says warrior.
+        let known = sqlx::query_scalar!(
+            "INSERT INTO characters (first_name, last_name, class, ruleset)
+             VALUES ('Garr', 'Bonecrush', 'mage', 'normal') RETURNING id"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let unknown = sqlx::query_scalar!(
+            "INSERT INTO characters (first_name, last_name, class)
+             VALUES ('Mok', 'Tusk', 'warrior') RETURNING id"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let elsewhere = sqlx::query_scalar!(
+            "INSERT INTO characters (first_name, last_name, class)
+             VALUES ('Not', 'Named', 'rogue') RETURNING id"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let ruleset = |id| {
+            let pool = pool.clone();
+            async move {
+                crate::characters::find(&pool, id)
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .ruleset
+            }
+        };
+
+        // While the guild's is unset, nobody's is guessed.
+        let result = apply(
+            &pool,
+            ey.id,
+            &roster(vec![
+                seen("Garr Bonecrush", 30, None),
+                seen("Mok Tusk", 30, None),
+                seen("New Face", 20, None),
+            ]),
+        )
+        .await
+        .unwrap();
+        let added = result.added[0].character_id;
+        assert_eq!(ruleset(added).await, None);
+        let garr = crate::characters::find(&pool, known)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(garr.class, "warrior", "the game's class");
+
+        // Setting it fills in the roster's unknown ones, and nobody else's.
+        let mut settings = crate::guild::settings(&pool).await.unwrap();
+        settings.ruleset = Some(Ruleset::RoleplayPvp);
+        crate::guild::set_settings(&pool, &settings).await.unwrap();
+        assert_eq!(ruleset(added).await, Some(Ruleset::RoleplayPvp));
+        assert_eq!(ruleset(unknown).await, Some(Ruleset::RoleplayPvp));
+        assert_eq!(
+            ruleset(known).await,
+            Some(Ruleset::Normal),
+            "one known stays"
+        );
+        assert_eq!(ruleset(elsewhere).await, None, "never on the roster");
+
+        // An upload gives the ones it adds the guild's.
+        let result = apply(&pool, ey.id, &roster(vec![seen("Later Joiner", 15, None)]))
+            .await
+            .unwrap();
+        assert_eq!(
+            ruleset(result.added[0].character_id).await,
+            Some(Ruleset::RoleplayPvp)
+        );
+    }
+
+    #[sqlx::test]
     async fn adds_strangers_and_matches_battlenet_listed_ones(pool: PgPool) {
         let ey = member(&pool, "Ey", Rank::Officer).await;
         let admin = member(&pool, "Admin", Rank::Leader).await;
@@ -905,7 +992,7 @@ mod tests {
             .unwrap();
         assert!(seen_by_raider.iter().any(|c| c.id == bank.id));
         assert!(seen_by_raider.iter().all(|c| c.last_name != "Pug"));
-        assert_eq!(bank.ruleset, None, "the roster does not say");
+        assert_eq!(bank.ruleset, None, "the guild's is unset");
         let battlenet_id = sqlx::query_scalar!(
             "SELECT battlenet_id FROM characters WHERE id = $1",
             made.character_id

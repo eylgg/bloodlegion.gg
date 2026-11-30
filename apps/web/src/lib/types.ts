@@ -655,6 +655,9 @@ export type GuildSettings = {
 	default_raid_time: string;
 	/** The faction the guild plays: its races come first when picking one. */
 	faction: Faction;
+	/** The guild's realm's ruleset, which the characters a roster upload names take when nobody
+	 * knows theirs; null while unset. */
+	ruleset: Ruleset | null;
 	/** The guild's name in game, `BL`: roster uploads from a guild of another name are turned down. */
 	guild_name: string;
 };

@@ -17,7 +17,7 @@ use crate::users::{User, UserId};
 use crate::{Error, Problem, Result};
 
 pub use api::router;
-pub use db::sync_in_guild;
+pub use db::{fill_roster_rulesets, sync_in_guild};
 
 #[derive(Debug, serde::Serialize)]
 pub struct Character {

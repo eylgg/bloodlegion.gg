@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        WITH old AS (\n            SELECT id, level, reached_60_at\n            FROM characters\n            WHERE CASE\n                    -- The character Battle.net says it is, when the site has it linked.\n                    WHEN EXISTS (\n                        SELECT 1 FROM characters WHERE battlenet_id = $4\n                    ) THEN battlenet_id = $4\n                    ELSE name_normalized = $1 OR replace(name_normalized, ' ', '') = $1\n                END\n            FOR UPDATE\n        ), new AS (\n            UPDATE characters c\n            SET level = GREATEST(c.level, $2),\n                reached_60_at = CASE WHEN GREATEST(c.level, $2) = 60\n                                     THEN LEAST(c.reached_60_at, COALESCE($3, now())) END\n            FROM old\n            WHERE c.id = old.id\n            RETURNING c.id, c.level, c.reached_60_at\n        )\n        SELECT old.id AS \"character_id!\", old.level AS \"old_level!\",\n               old.reached_60_at AS old_reached_60_at,\n               new.level AS \"new_level!\", new.reached_60_at AS new_reached_60_at\n        FROM old\n        JOIN new ON new.id = old.id\n        ",
+  "query": "\n        WITH old AS (\n            SELECT id, level, reached_60_at\n            FROM characters\n            WHERE CASE\n                    -- The character Battle.net says it is, when the site has it linked.\n                    WHEN EXISTS (\n                        SELECT 1 FROM characters WHERE battlenet_id = $4\n                    ) THEN battlenet_id = $4\n                    ELSE name_normalized = $1 OR replace(name_normalized, ' ', '') = $1\n                END\n            FOR UPDATE\n        ), new AS (\n            UPDATE characters c\n            SET level = GREATEST(c.level, $2),\n                reached_60_at = CASE WHEN GREATEST(c.level, $2) = 60\n                                     THEN LEAST(c.reached_60_at, COALESCE($3, now())) END,\n                -- The game knows its class: one entered wrong is put right.\n                class = COALESCE($5, c.class)\n            FROM old\n            WHERE c.id = old.id\n            RETURNING c.id, c.level, c.reached_60_at\n        )\n        SELECT old.id AS \"character_id!\", old.level AS \"old_level!\",\n               old.reached_60_at AS old_reached_60_at,\n               new.level AS \"new_level!\", new.reached_60_at AS new_reached_60_at\n        FROM old\n        JOIN new ON new.id = old.id\n        ",
   "describe": {
     "columns": [
       {
@@ -64,7 +64,8 @@
         "Text",
         "Int2",
         "Timestamptz",
-        "Int8"
+        "Int8",
+        "Text"
       ]
     },
     "nullable": [
@@ -75,5 +76,5 @@
       true
     ]
   },
-  "hash": "bf4d03612cf92602726c1043fbf99261281667c0bc5411b86bed6e7acfa6cd24"
+  "hash": "fef80aa7256371d74127e8ea8ae21f57a621e728129e06f844484b8f5cd1ee79"
 }
