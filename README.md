@@ -300,9 +300,10 @@ the changes.
   ignore the pattern that day ("Use weekly" undoes it). A click cycles an hour, and a drag
   paints the block it covers. Officers get a second tab, "The guild": each hour of a raid week
   with how many are free and how many more maybe, filtered by rank; clicking an hour lists who,
-  and below are those who have not filled anything in (`availability_weekly`,
-  `availability_days`; `GET /api/availability` for officers, `/api/availability/self` for
-  one's own).
+  and below are those who have not filled anything in. A character's roster page also shows
+  its player's availability to officers, a raid week at a time or as their weekly pattern
+  (`availability_weekly`, `availability_days`; `GET /api/availability` and
+  `/api/availability/users/{id}` for officers, `/api/availability/self` for one's own).
 - **The raid planner** (`/planner`): one raid week at a time, its raids grouped by zone (a
   lockout: every zone resets on the same day), each zone with one **bench** to the left of its
   raids: the guild's characters not in any of them, at 60 unless "Below level 60 too" is ticked,

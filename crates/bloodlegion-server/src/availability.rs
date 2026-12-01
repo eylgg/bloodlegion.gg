@@ -209,6 +209,17 @@ async fn clear_day(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// `GET /api/availability/users/{id}`: officers only. A player's weekly pattern and the dates
+/// they marked, from yesterday on (an account that keeps none has an empty one).
+async fn player(
+    state: State,
+    _officer: Officer,
+    Path(id): Path<UserId>,
+) -> Result<Json<Schedule>, AvailabilityError> {
+    let from = today(&state).await? - time::Duration::days(1);
+    Ok(Json(db::schedule(&state.pool, id, from).await?))
+}
+
 #[derive(Debug, serde::Deserialize)]
 struct Span {
     from: String,
@@ -235,6 +246,7 @@ async fn everyone(
 pub fn router() -> Router<State> {
     Router::new()
         .route("/", get(everyone))
+        .route("/users/{id}", get(player))
         .route("/self", get(own))
         .route("/self/weekly", put(set_weekly))
         .route("/self/days/{date}", put(set_day).delete(clear_day))

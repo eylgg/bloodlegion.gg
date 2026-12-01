@@ -17,6 +17,7 @@
 	import CharacterForm from '$lib/components/guild/CharacterForm.svelte';
 	import LootTable from '$lib/components/guild/LootTable.svelte';
 	import CharacterSpecs from '$lib/components/guild/CharacterSpecs.svelte';
+	import PlayerAvailability from '$lib/components/guild/PlayerAvailability.svelte';
 	import type { GuildCharacter, Note } from '$lib/types';
 	import type { PageProps } from './$types';
 
@@ -131,6 +132,16 @@
 	<h2>Loot</h2>
 	<LootTable loot={data.detail.loot} winner={false} empty="Nothing won yet." />
 </section>
+
+{#if data.availability && character.username}
+	<section>
+		<h2>Availability</h2>
+		<p class="muted">
+			When {character.username} can raid, on the guild's clock: only officers see this.
+		</p>
+		<PlayerAvailability schedule={data.availability} today={data.today} name={character.username} />
+	</section>
+{/if}
 
 {#if data.detail.can_write_note || note}
 	<section>
