@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM availability_days WHERE user_id = $1 AND date = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3350e91f33c1c95a6f1523985696bf4deca6b6864211c4d6bec1982ddc5bcca7"
+}

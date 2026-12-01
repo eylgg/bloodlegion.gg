@@ -22,7 +22,8 @@
 					{ href: resolve('/loot'), label: 'Loot' },
 					{ href: resolve('/bosses'), label: 'Bosses' },
 					{ href: resolve('/items'), label: 'Items' },
-					{ href: resolve('/questions'), label: 'Questions' }
+					{ href: resolve('/questions'), label: 'Questions' },
+					{ href: resolve('/availability'), label: 'Availability' }
 				]
 			: []),
 		// The officers' and the superusers' own pages, after everyone's and in red, so they read as

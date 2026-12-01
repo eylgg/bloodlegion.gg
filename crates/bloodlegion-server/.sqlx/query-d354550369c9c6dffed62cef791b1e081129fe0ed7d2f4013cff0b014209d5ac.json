@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT user_id, weekday, hour, state AS \"state: Availability\"\n           FROM availability_weekly\n           WHERE user_id = ANY($1)\n           ORDER BY user_id, weekday, hour",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "availability_weekly",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "weekday",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "availability_weekly",
+            "name": "weekday"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "hour",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "availability_weekly",
+            "name": "hour"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "state: Availability",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "availability_weekly",
+            "name": "state"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d354550369c9c6dffed62cef791b1e081129fe0ed7d2f4013cff0b014209d5ac"
+}

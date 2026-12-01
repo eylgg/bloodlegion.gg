@@ -55,6 +55,11 @@ impl Rank {
         matches!(self, Rank::Leader | Rank::Officer)
     }
 
+    /// In the guild, a member or above: not a friend of it, nor the public.
+    pub fn is_member(self) -> bool {
+        !matches!(self, Rank::Friend | Rank::Public)
+    }
+
     pub fn slug(self) -> &'static str {
         match self {
             Rank::Leader => "leader",

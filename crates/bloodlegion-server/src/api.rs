@@ -16,6 +16,7 @@ where
 pub fn router() -> Router<State> {
     Router::new()
         .nest("/users", crate::users::router())
+        .nest("/availability", crate::availability::router())
         .nest("/wow", crate::wow::router())
         .nest("/guild", crate::guild::router())
         .nest("/characters", crate::characters::router())

@@ -9,3 +9,14 @@ time::serde::format_description!(
 );
 
 time::serde::format_description!(pub clock, Time, "[hour]:[minute]");
+
+time::serde::format_description!(pub date, Date, "[year]-[month]-[day]");
+
+/// Reads a date as `date` writes it: `2026-12-09`.
+pub fn parse_date(text: &str) -> Option<time::Date> {
+    time::Date::parse(
+        text,
+        time::macros::format_description!("[year]-[month]-[day]"),
+    )
+    .ok()
+}

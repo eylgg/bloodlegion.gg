@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO availability_day_hours (user_id, date, hour, state)\n           SELECT $1, $2, * FROM unnest($3::smallint[], $4::text[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Date",
+        "Int2Array",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9141d2c6f54ce09f37683f6ac37edc5923b8d39fc575a818a913090bc56bd895"
+}

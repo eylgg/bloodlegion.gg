@@ -834,3 +834,21 @@ export type QuestionDetail = {
 	/** Who said what; officers only. */
 	answers: { user_id: number; username: string; choice: boolean; updated_at: string }[] | null;
 };
+
+/** An hour someone can raid: free, or maybe. An hour not listed is not free. */
+export type Availability = 'free' | 'maybe';
+
+/** An hour of the weekly pattern: ISO weekday (1 is Monday) and hour on the guild's clock (below
+ * 6 is the night after the weekday: 1 AM Thursday is Wednesday's `1`). */
+export type WeeklyHour = { weekday: number; hour: number; state: Availability };
+
+export type DayHour = { hour: number; state: Availability };
+
+/** A date someone marked: it replaces their weekly pattern that day, its unlisted hours not free. */
+export type AvailabilityDay = { date: string; hours: DayHour[] };
+
+/** `GET /api/availability/self`: the caller's pattern, and the dates they marked from yesterday. */
+export type Schedule = { weekly: WeeklyHour[]; days: AvailabilityDay[] };
+
+/** A member's availability, for officers (`GET /api/availability`). */
+export type PlayerSchedule = Schedule & { user_id: number; username: string; guild_rank: Rank };

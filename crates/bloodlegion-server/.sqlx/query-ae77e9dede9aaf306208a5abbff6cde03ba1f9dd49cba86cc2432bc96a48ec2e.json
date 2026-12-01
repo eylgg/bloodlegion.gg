@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO availability_days (user_id, date) VALUES ($1, $2)\n           ON CONFLICT (user_id, date) DO UPDATE SET updated_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ae77e9dede9aaf306208a5abbff6cde03ba1f9dd49cba86cc2432bc96a48ec2e"
+}

@@ -292,6 +292,17 @@ the changes.
   Alongside, what the raid brings: the roles, buffs, debuffs, utility (combat resses, dispels,
   interrupts), and last each group's group-only buffs; it is no taller than the groups, and
   scrolls.
+- **Availability** (`/availability`, members and above): when each player (an account, whichever
+  character they bring) can raid, an hour at a time from 6 PM to 2 AM on the guild's clock, free
+  (green) or maybe (yellow); an hour left blank is not free. A day runs 6 AM to 6 AM, so 1 AM
+  Thursday counts as Wednesday night. Each player keeps a weekly pattern ("Every week", from the
+  Tuesday reset) and can mark dates, such as launch night, which then have their own hours and
+  ignore the pattern that day ("Use weekly" undoes it). A click cycles an hour, and a drag
+  paints the block it covers. Officers get a second tab, "The guild": each hour of a raid week
+  with how many are free and how many more maybe, filtered by rank; clicking an hour lists who,
+  and below are those who have not filled anything in (`availability_weekly`,
+  `availability_days`; `GET /api/availability` for officers, `/api/availability/self` for
+  one's own).
 - **The raid planner** (`/planner`): one raid week at a time, its raids grouped by zone (a
   lockout: every zone resets on the same day), each zone with one **bench** to the left of its
   raids: the guild's characters not in any of them, at 60 unless "Below level 60 too" is ticked,

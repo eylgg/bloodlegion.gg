@@ -1,5 +1,6 @@
 mod api;
 mod auth;
+mod availability;
 mod characters;
 mod cleaner;
 mod cli;
