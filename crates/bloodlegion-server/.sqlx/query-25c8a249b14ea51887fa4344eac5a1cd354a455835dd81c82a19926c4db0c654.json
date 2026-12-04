@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE raids SET hidden_groups = $2 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int2Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "25c8a249b14ea51887fa4344eac5a1cd354a455835dd81c82a19926c4db0c654"
+}

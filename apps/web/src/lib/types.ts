@@ -694,6 +694,8 @@ export type Raid = {
 	time_zone: string;
 	/** The same moment as an instant. */
 	starts_at: string;
+	/** The groups hidden from everyone but officers (their people are left out for others). */
+	hidden_groups: number[];
 	attendee_count: number;
 	loot_count: number;
 	/** Null before the release. */

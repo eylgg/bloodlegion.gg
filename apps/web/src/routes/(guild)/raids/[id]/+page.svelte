@@ -220,6 +220,8 @@
 			onremove={(attendee) => remove(attendee.character_id)}
 			incoming={selected}
 			onincoming={add}
+			hiddenGroups={raid.hidden_groups}
+			onhidden={(groups) => (raid = { ...raid, hidden_groups: groups })}
 		/>
 	</div>
 </section>

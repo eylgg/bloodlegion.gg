@@ -243,6 +243,13 @@
 								compact
 								incoming={selected}
 								onincoming={(characterId, target) => add(raid, characterId, target)}
+								hiddenGroups={raid.raid.hidden_groups}
+								onhidden={(groups) =>
+									(raids = raids.map((r) =>
+										r.raid.id === raid.raid.id
+											? { ...r, raid: { ...r.raid, hidden_groups: groups } }
+											: r
+									))}
 							/>
 						</section>
 					{/each}

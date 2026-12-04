@@ -33,7 +33,9 @@
 		onremove,
 		compact = false,
 		incoming = null,
-		onincoming
+		onincoming,
+		hiddenGroups = [],
+		onhidden
 	}: {
 		raidId: number;
 		/** The zone's size: five per group. */
@@ -51,6 +53,10 @@
 		incoming?: number | null;
 		/** Someone not on this raid dropped or put down at a place. */
 		onincoming?: (characterId: number, target: { group: number; slot: number }) => void;
+		/** The groups hidden from everyone but officers (the raid's `hidden_groups`). */
+		hiddenGroups?: number[];
+		/** An officer hid or showed a group: the raid's hidden groups now, as saved. */
+		onhidden?: (groups: number[]) => void;
 	} = $props();
 
 	const classes = $derived((page.data.classes as WowClass[] | undefined) ?? []);
@@ -62,9 +68,38 @@
 
 	/* --- the drag preview --- */
 
-	/** The first free place in `group`, else anywhere; where someone dropped on a taken one goes. */
+	/* --- hidden groups --- */
+
+	// Officers hide groups from everyone else (a smaller raid in a big zone, or one not ready to
+	// show), empty or not: the server leaves a hidden group's people out for others. Officers still
+	// see them, marked, and they count in what the raid brings.
+	let hidden = $derived<number[]>(hiddenGroups);
+	const isHidden = (group: number) => hidden.includes(group);
+	const visibleGroups = $derived(groupNumbers.filter((g) => !isHidden(g)));
+	/** The groups drawn: every one for officers, the shown ones for everyone else. */
+	const drawn = $derived(editable ? groupNumbers : visibleGroups);
+
+	async function setHidden(group: number, hide: boolean) {
+		const before = hidden;
+		const next = hide
+			? [...hidden, group].sort((a, b) => a - b)
+			: hidden.filter((g) => g !== group);
+		hidden = next;
+		error = '';
+		try {
+			await api.put(`/api/raids/${raidId}/hidden-groups`, { groups: next });
+			onhidden?.(next);
+		} catch (err) {
+			hidden = before;
+			error = errorMessage(err, 'Hiding the group failed. Please try again.');
+		}
+	}
+
+	/** The first free place in `group`, else in another group (shown ones first); where someone
+	 *  dropped on a taken one goes. */
 	function freeSlot(group: number): Target | null {
-		for (const g of [group, ...groupNumbers.filter((g) => g !== group)]) {
+		const others = [...visibleGroups, ...groupNumbers.filter(isHidden)].filter((g) => g !== group);
+		for (const g of [group, ...others]) {
 			for (const s of SLOTS) if (!at(g, s)) return { group: g, slot: s };
 		}
 		return null;
@@ -337,9 +372,26 @@
 		{#if error}<Alert variant="error">{error}</Alert>{/if}
 		{#if saving}<p class="muted small">Saving...</p>{/if}
 		<div class="groups">
-			{#each groupNumbers as group (group)}
-				<div class="group">
-					<h4>Group {group}</h4>
+			{#each drawn as group (group)}
+				<div class="group" class:hidden-group={isHidden(group)}>
+					<div class="group-head">
+						<h4>Group {group}</h4>
+						{#if editable}
+							{#if isHidden(group)}
+								<span class="tag" title="Only officers see this group and anyone in it">Hidden</span
+								>
+							{/if}
+							<button
+								type="button"
+								class="hide"
+								title={isHidden(group)
+									? `Show group ${group} to everyone`
+									: `Hide group ${group} and anyone in it from everyone but officers`}
+								onclick={() => setHidden(group, !isHidden(group))}
+								>{isHidden(group) ? 'Show' : 'Hide'}</button
+							>
+						{/if}
+					</div>
 					<ol>
 						{#each SLOTS as slot (slot)}
 							{@const occupant = shownAt(group, slot)}
@@ -419,7 +471,7 @@
 			<section>
 				<h4>Group buffs</h4>
 				<ul>
-					{#each groupNumbers as group (group)}
+					{#each drawn as group (group)}
 						{@const buffs = partyBuffs(group)}
 						<li class="party">
 							<span class="muted">Group {group}</span>
@@ -489,6 +541,43 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
 		gap: var(--space-3);
+	}
+
+	.group-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-2);
+	}
+
+	.hide {
+		padding: 0;
+		color: var(--grey-text);
+		font: inherit;
+		font-size: var(--text-xs);
+		background: none;
+		border: none;
+		cursor: pointer;
+	}
+
+	.hide:hover {
+		color: var(--foreground);
+		text-decoration: underline;
+	}
+
+	/* Hidden from everyone but officers. */
+	.group.hidden-group {
+		border-style: dashed;
+		opacity: 0.6;
+	}
+
+	.group-head .tag {
+		margin-right: auto;
+		padding: 0 4px;
+		color: var(--grey-text);
+		font-size: var(--text-xs);
+		border: 1px solid var(--grey-surface);
+		border-radius: var(--radius-sm);
 	}
 
 	.compact .groups {

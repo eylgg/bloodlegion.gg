@@ -225,8 +225,11 @@ pub async fn list_raids(pool: &PgPool) -> sqlx::Result<Vec<Raid>> {
     sqlx::query_as!(
         RaidRow,
         r#"
-        SELECT r.id, r.zone, r.starts_local, r.time_zone, r.starts_at,
+        SELECT r.id, r.zone, r.starts_local, r.time_zone, r.starts_at, r.hidden_groups,
                (SELECT count(*) FROM raid_attendees a WHERE a.raid_id = r.id) AS "attendee_count!",
+               (SELECT count(*) FROM raid_attendees a
+                WHERE a.raid_id = r.id AND a.group_number = ANY(r.hidden_groups))
+                   AS "hidden_attendee_count!",
                (SELECT count(*) FROM loot l WHERE l.raid_id = r.id) AS "loot_count!"
         FROM raids r
         ORDER BY r.starts_at DESC, r.id DESC
@@ -241,8 +244,11 @@ pub async fn find_raid(pool: &PgPool, id: i64) -> sqlx::Result<Option<Raid>> {
     sqlx::query_as!(
         RaidRow,
         r#"
-        SELECT r.id, r.zone, r.starts_local, r.time_zone, r.starts_at,
+        SELECT r.id, r.zone, r.starts_local, r.time_zone, r.starts_at, r.hidden_groups,
                (SELECT count(*) FROM raid_attendees a WHERE a.raid_id = r.id) AS "attendee_count!",
+               (SELECT count(*) FROM raid_attendees a
+                WHERE a.raid_id = r.id AND a.group_number = ANY(r.hidden_groups))
+                   AS "hidden_attendee_count!",
                (SELECT count(*) FROM loot l WHERE l.raid_id = r.id) AS "loot_count!"
         FROM raids r
         WHERE r.id = $1
@@ -252,6 +258,19 @@ pub async fn find_raid(pool: &PgPool, id: i64) -> sqlx::Result<Option<Raid>> {
     .fetch_optional(pool)
     .await
     .map(|row| row.map(Raid::from))
+}
+
+/// Sets the groups hidden from everyone but officers; whether the raid exists.
+pub async fn set_hidden_groups(pool: &PgPool, id: i64, groups: &[i16]) -> sqlx::Result<bool> {
+    Ok(sqlx::query!(
+        "UPDATE raids SET hidden_groups = $2 WHERE id = $1",
+        id,
+        groups
+    )
+    .execute(pool)
+    .await?
+    .rows_affected()
+        == 1)
 }
 
 pub async fn insert_raid(
@@ -516,10 +535,20 @@ pub async fn delete_attendee(pool: &PgPool, raid_id: i64, character_id: i64) -> 
     Ok(result.rows_affected() > 0)
 }
 
-pub async fn raids_attended(pool: &PgPool, character_id: i64) -> sqlx::Result<i64> {
+pub async fn raids_attended(
+    pool: &PgPool,
+    character_id: i64,
+    with_hidden: bool,
+) -> sqlx::Result<i64> {
     sqlx::query_scalar!(
-        r#"SELECT count(*) AS "count!" FROM raid_attendees WHERE character_id = $1"#,
+        r#"
+        SELECT count(*) AS "count!"
+        FROM raid_attendees a
+        JOIN raids r ON r.id = a.raid_id
+        WHERE a.character_id = $1 AND ($2 OR NOT a.group_number = ANY(r.hidden_groups))
+        "#,
         character_id,
+        with_hidden,
     )
     .fetch_one(pool)
     .await

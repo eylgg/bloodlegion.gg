@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT r.id, r.zone, r.starts_local, r.time_zone, r.starts_at,\n               (SELECT count(*) FROM raid_attendees a WHERE a.raid_id = r.id) AS \"attendee_count!\",\n               (SELECT count(*) FROM loot l WHERE l.raid_id = r.id) AS \"loot_count!\"\n        FROM raids r\n        ORDER BY r.starts_at DESC, r.id DESC\n        ",
+  "query": "\n        SELECT r.id, r.zone, r.starts_local, r.time_zone, r.starts_at, r.hidden_groups,\n               (SELECT count(*) FROM raid_attendees a WHERE a.raid_id = r.id) AS \"attendee_count!\",\n               (SELECT count(*) FROM raid_attendees a\n                WHERE a.raid_id = r.id AND a.group_number = ANY(r.hidden_groups))\n                   AS \"hidden_attendee_count!\",\n               (SELECT count(*) FROM loot l WHERE l.raid_id = r.id) AS \"loot_count!\"\n        FROM raids r\n        WHERE r.id = $1\n        ",
   "describe": {
     "columns": [
       {
@@ -60,19 +60,38 @@
       },
       {
         "ordinal": 5,
+        "name": "hidden_groups",
+        "type_info": "Int2Array",
+        "origin": {
+          "Table": {
+            "table": "raids",
+            "name": "hidden_groups"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
         "name": "attendee_count!",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
+        "name": "hidden_attendee_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
         "name": "loot_count!",
         "type_info": "Int8",
         "origin": "Expression"
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Int8"
+      ]
     },
     "nullable": [
       false,
@@ -80,9 +99,11 @@
       false,
       false,
       false,
+      false,
+      null,
       null,
       null
     ]
   },
-  "hash": "21198f2a586823fd821e19834cdb243238ac4605efddcf43c8ea14e2e20173d4"
+  "hash": "ff3991c68e5cf3107565cc55b2dae7706e76e18d33e68587f5a6fde1295e8798"
 }

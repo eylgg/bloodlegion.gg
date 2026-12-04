@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT count(*) AS \"count!\"\n        FROM raid_attendees a\n        JOIN raids r ON r.id = a.raid_id\n        WHERE a.character_id = $1 AND ($2 OR NOT a.group_number = ANY(r.hidden_groups))\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0cf7b6b824b58f78705d63748aa72010ac4ad55e5a73df37b45e6fd9716ba49f"
+}

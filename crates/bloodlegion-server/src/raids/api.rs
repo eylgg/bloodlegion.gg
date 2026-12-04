@@ -64,8 +64,15 @@ async fn calendar() -> Json<calendar::Calendar> {
 
 /* --- raids --- */
 
-async fn list_raids(state: State, _user: GuildMember) -> Result<Json<Vec<Raid>>> {
-    Ok(Json(super::raids(&state.pool).await?))
+/// `GET /api/raids`: members only. Those who are not officers do not count anyone in a hidden
+/// group.
+async fn list_raids(state: State, user: GuildMember) -> Result<Json<Vec<Raid>>> {
+    let raids = super::raids(&state.pool).await?;
+    Ok(Json(if user.is_officer() {
+        raids
+    } else {
+        raids.into_iter().map(Raid::without_hidden).collect()
+    }))
 }
 
 async fn create_raid(
@@ -78,12 +85,38 @@ async fn create_raid(
     Ok((StatusCode::CREATED, Json(raid)))
 }
 
+/// `GET /api/raids/{id}`: members only. Those who are not officers do not see who is in a hidden
+/// group.
 async fn raid_detail(
     state: State,
-    _user: GuildMember,
+    user: GuildMember,
     Path(id): Path<i64>,
 ) -> Result<Json<RaidDetail>, RaidError> {
-    Ok(Json(super::raid_detail(&state.pool, id).await?))
+    let detail = super::raid_detail(&state.pool, id).await?;
+    Ok(Json(if user.is_officer() {
+        detail
+    } else {
+        detail.without_hidden()
+    }))
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct HiddenGroupsInput {
+    groups: Vec<i16>,
+}
+
+/// `PUT /api/raids/{id}/hidden-groups`: officers only. The groups hidden from everyone else
+/// (the rest are shown); answers with the raid.
+async fn set_hidden_groups(
+    state: State,
+    _: SameOrigin,
+    _officer: Officer,
+    Path(id): Path<i64>,
+    Json(input): Json<HiddenGroupsInput>,
+) -> Result<Json<Raid>, RaidError> {
+    Ok(Json(
+        super::set_hidden_groups(&state.pool, id, &input.groups).await?,
+    ))
 }
 
 async fn update_raid(
@@ -359,6 +392,10 @@ pub fn router() -> Router<State> {
         .route("/raids/weeks/{number}", get(week))
         .route("/raids/effects", get(effects))
         .route("/raids/{id}/layout", axum::routing::put(set_layout))
+        .route(
+            "/raids/{id}/hidden-groups",
+            axum::routing::put(set_hidden_groups),
+        )
         .route(
             "/raids/{id}",
             get(raid_detail).put(update_raid).delete(delete_raid),

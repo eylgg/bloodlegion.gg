@@ -389,7 +389,13 @@ pub struct RaidRow {
     /// The same moment as an instant, derived by the database.
     #[serde(with = "iso8601")]
     pub starts_at: OffsetDateTime,
+    /// The groups officers hid: only they see them, and anyone in them. Ascending.
+    pub hidden_groups: Vec<i16>,
     pub attendee_count: i64,
+    /// Of them, those in hidden groups: left out of the count for anyone not an officer, and
+    /// never sent.
+    #[serde(skip)]
+    pub hidden_attendee_count: i64,
     pub loot_count: i64,
 }
 
@@ -407,6 +413,15 @@ impl From<RaidRow> for Raid {
             week: calendar::week_of(row.starts_at),
             row,
         }
+    }
+}
+
+impl Raid {
+    /// As someone who is not an officer sees it: not counting the hidden groups' people.
+    pub fn without_hidden(mut self) -> Self {
+        self.row.attendee_count -= self.row.hidden_attendee_count;
+        self.row.hidden_attendee_count = 0;
+        self
     }
 }
 
@@ -454,6 +469,35 @@ pub async fn update_raid(pool: &PgPool, id: i64, input: &RaidInput) -> Result<Ra
     Ok(db::find_raid(pool, id)
         .await?
         .expect("the raid was just updated"))
+}
+
+/// Hides these groups (and anyone in them) from everyone but officers, and shows the rest. Each
+/// must be a group the raid's zone has.
+pub async fn set_hidden_groups(pool: &PgPool, id: i64, groups: &[i16]) -> Result<Raid, RaidError> {
+    let Some(raid) = db::find_raid(pool, id).await? else {
+        return external(RaidError::RaidNotFound);
+    };
+    let count = zone(&raid.zone)?.size / 5;
+    if groups.iter().any(|&g| !(1..=count).contains(&i64::from(g))) {
+        return external(RaidError::InvalidPlacement);
+    }
+    let mut groups = groups.to_vec();
+    groups.sort_unstable();
+    groups.dedup();
+    db::set_hidden_groups(pool, id, &groups).await?;
+    Ok(db::find_raid(pool, id)
+        .await?
+        .expect("the raid was just updated"))
+}
+
+impl RaidDetail {
+    /// As someone who is not an officer sees it: without the hidden groups' people.
+    pub fn without_hidden(mut self) -> Self {
+        let hidden = &self.raid.hidden_groups;
+        self.attendees.retain(|a| !hidden.contains(&a.group_number));
+        self.raid = self.raid.without_hidden();
+        self
+    }
 }
 
 /// Deletes a raid with its attendance and loot.
@@ -681,8 +725,14 @@ pub async fn remove_attendee(
 }
 
 /// How many raids the character came to.
-pub async fn raids_attended(pool: &PgPool, character_id: i64) -> sqlx::Result<i64> {
-    db::raids_attended(pool, character_id).await
+/// How many raids a character was on; `with_hidden` (for officers) counts those where they are
+/// in a hidden group.
+pub async fn raids_attended(
+    pool: &PgPool,
+    character_id: i64,
+    with_hidden: bool,
+) -> sqlx::Result<i64> {
+    db::raids_attended(pool, character_id, with_hidden).await
 }
 
 /* --- loot --- */
@@ -1030,7 +1080,7 @@ mod tests {
             create_raid(&pool, &raid("molten-core")).await,
             Err(Error::External(RaidError::UnknownZone))
         ));
-        assert_eq!(raids_attended(&pool, ids[0]).await.unwrap(), 2);
+        assert_eq!(raids_attended(&pool, ids[0], true).await.unwrap(), 2);
     }
 
     #[sqlx::test]
@@ -1360,6 +1410,52 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(new.game_item_id, None);
+    }
+
+    #[sqlx::test]
+    async fn hidden_groups_and_their_people_show_only_to_officers(pool: PgPool) {
+        let ids = characters(&pool, 2).await;
+        let deeps = create_raid(&pool, &raid("barrow-deeps")).await.unwrap();
+        add_attendees(&pool, deeps.id, &ids).await.unwrap();
+        set_layout(
+            &pool,
+            deeps.id,
+            &[Placement {
+                character_id: ids[1],
+                group_number: 2,
+                slot: 1,
+                spec: None,
+            }],
+        )
+        .await
+        .unwrap();
+        assert!(
+            deeps.hidden_groups.is_empty(),
+            "every group is shown at first"
+        );
+
+        let raid = set_hidden_groups(&pool, deeps.id, &[2, 2]).await.unwrap();
+        assert_eq!(raid.hidden_groups, vec![2]);
+        let detail = raid_detail(&pool, deeps.id).await.unwrap();
+        assert_eq!(detail.attendees.len(), 2, "officers see everyone");
+        assert_eq!(detail.raid.attendee_count, 2);
+        let seen = detail.without_hidden();
+        assert_eq!(seen.attendees.len(), 1);
+        assert_eq!(seen.raid.attendee_count, 1, "nor counted");
+        let listed = raids(&pool).await.unwrap().remove(0);
+        assert_eq!(listed.attendee_count, 2);
+        assert_eq!(listed.without_hidden().attendee_count, 1);
+        assert_eq!(raids_attended(&pool, ids[1], true).await.unwrap(), 1);
+        assert_eq!(raids_attended(&pool, ids[1], false).await.unwrap(), 0);
+        assert_eq!(seen.attendees[0].character_id, ids[0]);
+
+        // Ten players: groups 1 and 2 only.
+        assert!(matches!(
+            set_hidden_groups(&pool, deeps.id, &[3]).await,
+            Err(Error::External(RaidError::InvalidPlacement))
+        ));
+        let shown = set_hidden_groups(&pool, deeps.id, &[]).await.unwrap();
+        assert!(shown.hidden_groups.is_empty());
     }
 
     #[sqlx::test]

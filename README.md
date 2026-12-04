@@ -291,7 +291,11 @@ the changes.
   that night, and drag them back to the roster (or ×) to take them off; everyone sees the layout.
   Alongside, what the raid brings: the roles, buffs, debuffs, utility (combat resses, dispels,
   interrupts), and last each group's group-only buffs; it is no taller than the groups, and
-  scrolls.
+  scrolls. Officers can hide a group, empty or not ("Hide" on it; every group is shown at first):
+  everyone else then sees neither the group nor anyone in it (nor counts them, in the raid
+  listings or a character's raids), while officers see it dashed and
+  marked "Hidden", with "Show" to bring it back (`raids.hidden_groups`,
+  `PUT /api/raids/{id}/hidden-groups`).
 - **Availability** (`/availability`, members and above): when each player (an account, whichever
   character they bring) can raid, an hour at a time from 6 PM to 2 AM on the guild's clock, free
   (green) or maybe (yellow); an hour left blank is not free. A day runs 6 AM to 6 AM, so 1 AM

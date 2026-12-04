@@ -94,7 +94,7 @@ async fn detail_of(
     };
     let is_player = character.user_id == Some(user.id);
     Ok(CharacterDetail {
-        raids_attended: crate::raids::raids_attended(&state.pool, id).await?,
+        raids_attended: crate::raids::raids_attended(&state.pool, id, user.is_officer()).await?,
         loot: crate::raids::loot_for_character(&state.pool, id).await?,
         note,
         can_edit: user.is_officer(),
