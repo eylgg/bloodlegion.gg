@@ -460,7 +460,11 @@ posts show on the front page under the poster's site account (kept in step as th
 deleted; a post by someone whose Discord account is not linked to the site is not shown). A
 superuser can **Hide** a post from the site (Discord keeps it, and edits or the bot reading the
 channel again leave it hidden); they still see it, marked "Hidden from the site", with a **Show**
-button to put it back. It also
+button to put it back. Under them, still at the top, it keeps #raid-helper for the Raid-Helper
+bot's raid sign-ups: the leader, officers, raiders, and trials read it (and sign up with its
+buttons), nobody posts in it, and one permission entry lets the Raid-Helper bot itself post, found
+among the server's bots by its username, `Raid-Helper` (until it is in the server the entry is
+left out, and the Discord page says so; **Set permissions** adds it once it is). It also
 checks #wowhead-news, made by hand and found by its name, wherever it is: everyone reads it and
 nobody posts in it. Wowhead's news still arrives, because following their channel posts through a
 webhook, which no permission entry stops. The leader and officers can still post anywhere, as
@@ -493,7 +497,7 @@ heading per check: the bot's state (running, since when, last seen, its last che
 server's people and bots, how many members linked Discord and are in it, and the posts kept from
 #public-announcements; its **roles** and **categories** with their Discord ids (each role with its
 holders against the linked members whose rank calls for it, each category with its channels), and
-whether they stand top to bottom as the site has them; the announcements channels, and whether they
+whether they stand top to bottom as the site has them; the announcements channels and #raid-helper, and whether they
 are at the top under their own names and in order; the bot's permission entries on its categories and announcements channels, and whose are missing or
 set otherwise (checked once the server has all six roles); channels in the bot's categories not
 synced with them (with

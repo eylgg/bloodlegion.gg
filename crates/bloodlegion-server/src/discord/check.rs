@@ -18,8 +18,8 @@ use time::OffsetDateTime;
 use super::db::{self, LinkedAccount, Placeholder, Status};
 use super::fix::{self, List, Slot};
 use super::layout::{
-    ANNOUNCEMENTS, Access, CATEGORIES, Roles, WOWHEAD_NEWS, announcements_overwrites,
-    category_overwrites, differing, has_own_entry, news_overwrites,
+    ANNOUNCEMENTS, Access, CATEGORIES, RAID_HELPER_BOT, Roles, WOWHEAD_NEWS, category_overwrites,
+    differing, has_own_entry, news_overwrites, top_channel_overwrites,
 };
 use crate::guild::Rank;
 use crate::{Result, State};
@@ -28,7 +28,10 @@ use crate::{Result, State};
 #[derive(Debug, Clone)]
 pub struct ServerMember {
     pub id: u64,
+    /// How the server shows them: their nickname, else their display name, else their username.
     pub name: String,
+    /// Their Discord username.
+    pub username: String,
     pub bot: bool,
     pub roles: Vec<RoleId>,
 }
@@ -261,6 +264,8 @@ pub struct Report {
     pub announcements: Vec<AnnouncementsStatus>,
     /// Whether those at the top of the list stand in that order.
     pub announcements_in_order: bool,
+    /// Whether the Raid-Helper bot is in the server: #raid-helper has an entry for it only then.
+    pub raid_helper_in_server: bool,
     /// Channels in the bot's categories not synced with them.
     pub unsynced: Vec<Unsynced>,
     /// The bot's permission entries on its categories and announcements channels (those the server
@@ -601,6 +606,7 @@ pub fn check(linked: &[LinkedAccount], placeholders: &[Placeholder], server: &Sn
         categories_in_order,
         announcements,
         announcements_in_order,
+        raid_helper_in_server: raid_helper(&server.members).is_some(),
         unsynced,
         permissions,
         members: statuses,
@@ -645,6 +651,9 @@ fn permissions(
             .get(&id)
             .cloned()
             .unwrap_or_else(|| id.to_string()),
+        PermissionOverwriteType::Member(id) if Some(id.get()) == raid_helper(&server.members) => {
+            RAID_HELPER_BOT.to_string()
+        }
         _ => "someone".to_string(),
     };
     let channel = |key: &str, category: bool| {
@@ -669,14 +678,24 @@ fn permissions(
         let wanted = category_overwrites(category.audience, &roles, server.everyone);
         Some(status(found, wanted))
     });
+    let helper = raid_helper(&server.members).map(UserId::new);
     let announcements = ANNOUNCEMENTS.iter().filter_map(|wanted| {
         let found = channel(wanted.key, false)?;
-        let entries = announcements_overwrites(wanted.audience, &roles, server.everyone);
+        let entries = top_channel_overwrites(wanted, &roles, server.everyone, helper);
         Some(status(found, entries))
     });
     let news =
         news_channel(&server.channels).map(|found| status(found, news_overwrites(server.everyone)));
     Some(categories.chain(announcements).chain(news).collect())
+}
+
+/// The Raid-Helper bot's user id, found among the server's bots by its username; `None` when it
+/// is not in the server.
+pub(super) fn raid_helper(members: &[ServerMember]) -> Option<u64> {
+    members
+        .iter()
+        .find(|m| m.bot && m.username.eq_ignore_ascii_case(RAID_HELPER_BOT))
+        .map(|m| m.id)
 }
 
 /// #wowhead-news, found by its name: someone made it by hand (see [`WOWHEAD_NEWS`]).
@@ -1036,7 +1055,8 @@ pub(super) async fn server_members(
                     .nick
                     .clone()
                     .or(m.user.global_name.clone())
-                    .unwrap_or(m.user.name),
+                    .unwrap_or_else(|| m.user.name.clone()),
+                username: m.user.name,
                 bot: m.user.bot,
                 roles: m.roles,
             }
@@ -1064,6 +1084,7 @@ mod tests {
         ServerMember {
             id,
             name: name.into(),
+            username: name.into(),
             bot: false,
             roles: roles.iter().copied().map(RoleId::new).collect(),
         }
@@ -1154,6 +1175,7 @@ mod tests {
         members.push(ServerMember {
             id: 1000,
             name: "Blood Legion bot".into(),
+            username: "bloodlegion".into(),
             bot: true,
             roles: vec![RoleId::new(99)],
         });
@@ -1315,6 +1337,44 @@ mod tests {
     }
 
     #[test]
+    fn checks_the_raid_helper_bots_entry_on_raid_helper() {
+        use super::super::layout::RAID_HELPER;
+        let mut snapshot = server(vec![ServerMember {
+            bot: true,
+            username: "Raid-Helper".into(),
+            ..member(900, "Raid-Helper", &[])
+        }]);
+        snapshot.objects.insert(RAID_HELPER.key.into(), 310);
+        let mut channel = text(310, RAID_HELPER.name, 0);
+        channel.parent = None;
+        snapshot.channels.push(channel);
+        let roles = server_roles();
+        let status = |snapshot: &Snapshot| {
+            check(&[], &[], snapshot)
+                .permissions
+                .unwrap()
+                .into_iter()
+                .find(|p| p.name == RAID_HELPER.name)
+                .unwrap()
+        };
+        let report = check(&[], &[], &snapshot);
+        assert!(report.raid_helper_in_server);
+        assert!(
+            status(&snapshot)
+                .differing
+                .contains(&"Raid-Helper".to_string())
+        );
+
+        snapshot.channels.last_mut().unwrap().overwrites = top_channel_overwrites(
+            &RAID_HELPER,
+            &roles,
+            RoleId::new(100),
+            Some(UserId::new(900)),
+        );
+        assert!(status(&snapshot).differing.is_empty());
+    }
+
+    #[test]
     fn says_how_the_categories_and_announcements_stand() {
         let report = check(&[], &[], &server(vec![]));
         let channels: Vec<_> = report
@@ -1355,8 +1415,15 @@ mod tests {
                     named: Some("announcements".into()),
                     category: Some("Public".into()),
                 },
+                AnnouncementsStatus {
+                    name: "raid-helper".into(),
+                    id: None,
+                    named: None,
+                    category: None,
+                },
             ]
         );
+        assert!(!report.raid_helper_in_server);
         let ids: Vec<_> = report.categories.iter().map(|c| c.id.as_deref()).collect();
         assert_eq!(
             ids,

@@ -322,7 +322,7 @@ export type DiscordReport = {
 	categories: { id: string | null; name: string; channels: number }[];
 	categories_in_order: boolean;
 	/**
-	 * The announcements channels, top first: the name each should have, its id (`null` when
+	 * The channels at the top (the announcements channels, then #raid-helper), top first: the name each should have, its id (`null` when
 	 * missing), its name now when that differs (`named`), and the category it is in, if any.
 	 */
 	announcements: {
@@ -333,6 +333,8 @@ export type DiscordReport = {
 	}[];
 	/** Whether those at the top of the list stand in that order. */
 	announcements_in_order: boolean;
+	/** Whether the Raid-Helper bot is in the server: #raid-helper has an entry for it only then. */
+	raid_helper_in_server: boolean;
 	/**
 	 * The bot's permission entries on its categories and announcements channels, categories first,
 	 * then #wowhead-news's:

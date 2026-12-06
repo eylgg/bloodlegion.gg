@@ -37,11 +37,11 @@ use serenity::all::{
     PermissionOverwriteType, Permissions, RoleId, UserId,
 };
 
-use super::check::{Channel, ServerMember, server_members, top_level_text};
+use super::check::{Channel, ServerMember, raid_helper, server_members, top_level_text};
 use super::db;
 use super::layout::{
-    ANNOUNCEMENTS, Access, CATEGORIES, Roles, WOWHEAD_NEWS, announcements_overwrites,
-    category_overwrites, differing, has_own_entry, news_overwrites,
+    ANNOUNCEMENTS, Access, CATEGORIES, Roles, WOWHEAD_NEWS, category_overwrites, differing,
+    has_own_entry, news_overwrites, top_channel_overwrites,
 };
 use super::sync;
 use super::sync::REASON;
@@ -789,6 +789,8 @@ pub async fn create_channels(state: &State) -> Result<(), FixError> {
         tracing::info!(name = category.name, "discord: made a category");
         made = true;
     }
+    let helper =
+        raid_helper(&server_members(&http, guild).await.map_err(discord)?).map(UserId::new);
     for wanted in ANNOUNCEMENTS {
         let kind = ChannelType::Text;
         if sync::find_channel(&state.pool, &channels, wanted.key, wanted.name, kind)
@@ -799,7 +801,7 @@ pub async fn create_channels(state: &State) -> Result<(), FixError> {
         }
         let builder = CreateChannel::new(wanted.name)
             .kind(kind)
-            .permissions(announcements_overwrites(wanted.audience, &roles, everyone))
+            .permissions(top_channel_overwrites(wanted, &roles, everyone, helper))
             .audit_log_reason(REASON);
         let channel = guild
             .create_channel(&http, builder)
@@ -1020,8 +1022,8 @@ pub async fn rename_role(state: &State, access: Access) -> Result<(), FixError> 
     Ok(())
 }
 
-/// Sets the bot's permission entries on its categories and announcements channels, and on
-/// #wowhead-news, where they are missing or set otherwise, and removes any entry it once kept there
+/// Sets the bot's permission entries on its categories and the channels at the top (the
+/// Raid-Helper bot's on #raid-helper among them, when it is in the server), and on #wowhead-news, where they are missing or set otherwise, and removes any entry it once kept there
 /// for itself (its role's Administrator permission lets it see them now). Refused while the server lacks one of the bot's
 /// roles, and, while such an entry is left, unless the bot has Administrator: removing it would
 /// otherwise hide the closed channels from the bot.
@@ -1049,8 +1051,10 @@ pub async fn fix_permissions(state: &State) -> Result<(), FixError> {
         let entries = category_overwrites(category.audience, &roles, everyone);
         wanted.push((category.key, entries));
     }
+    let helper =
+        raid_helper(&server_members(&http, guild).await.map_err(discord)?).map(UserId::new);
     for channel in ANNOUNCEMENTS {
-        let entries = announcements_overwrites(channel.audience, &roles, everyone);
+        let entries = top_channel_overwrites(channel, &roles, everyone, helper);
         wanted.push((channel.key, entries));
     }
     let mut ours = Vec::new();
@@ -1199,6 +1203,7 @@ mod tests {
         let member = |id, roles: &[u64]| ServerMember {
             id,
             name: id.to_string(),
+            username: id.to_string(),
             bot: false,
             roles: roles.iter().copied().map(RoleId::new).collect(),
         };
@@ -1237,6 +1242,7 @@ mod tests {
         let member = |id, bot, roles: &[u64]| ServerMember {
             id,
             name: id.to_string(),
+            username: id.to_string(),
             bot,
             roles: roles.iter().copied().map(RoleId::new).collect(),
         };

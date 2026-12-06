@@ -4,8 +4,9 @@
 //! public, Members to everyone but the public and the friends. Three channels besides, at the top of the list in no category,
 //! where only the leader and officers post:
 //! #public-announcements, which everyone reads (and the site shows), #member-announcements, and
-//! #raider-announcements, for the raiding roster. And #wowhead-news, made by hand, which everyone
-//! reads and nobody posts in: Wowhead's news reaches it by a follow.
+//! #raider-announcements, for the raiding roster. Under them #raid-helper, which the raiding roster
+//! reads and only the Raid-Helper bot posts in (its sign-ups). And #wowhead-news, made by hand,
+//! which everyone reads and nobody posts in: Wowhead's news reaches it by a follow.
 //!
 //! The bot hands out roles only when a superuser asks (`fix`); the role check (`check`) lists who
 //! lacks theirs. Pure: the permission entries are worked out here, checked by `check`, and set by
@@ -155,12 +156,22 @@ pub const CATEGORIES: [Category; 5] = [
     },
 ];
 
-/// An announcements channel: at the top of the list, in no category, so it stands apart; read by
-/// `audience`, posted in by the leader and officers.
+/// A channel at the top of the list, in no category, so it stands apart: an announcements channel,
+/// or #raid-helper. Read by `audience`, posted in by `posters`.
 pub struct Announcements {
     pub key: &'static str,
     pub name: &'static str,
     pub audience: Audience,
+    pub posters: Posters,
+}
+
+/// Who posts in one of the channels at the top.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Posters {
+    /// The leader and officers.
+    Officers,
+    /// The Raid-Helper bot alone (see [`RAID_HELPER_BOT`]).
+    RaidHelper,
 }
 
 /// The public one, which the site shows on its front page. Its key is the one #announcements had,
@@ -169,26 +180,43 @@ pub const PUBLIC_ANNOUNCEMENTS: Announcements = Announcements {
     key: "channel:announcements",
     name: "public-announcements",
     audience: Audience::Everyone,
+    posters: Posters::Officers,
 };
 
 pub const MEMBER_ANNOUNCEMENTS: Announcements = Announcements {
     key: "channel:member-announcements",
     name: "member-announcements",
     audience: Audience::AtLeast(Access::Member),
+    posters: Posters::Officers,
 };
 
 pub const RAIDER_ANNOUNCEMENTS: Announcements = Announcements {
     key: "channel:raider-announcements",
     name: "raider-announcements",
     audience: Audience::AtLeast(Access::Trial),
+    posters: Posters::Officers,
 };
 
-/// The announcements channels, top to bottom, as they stand at the top of the list: the most closed
-/// first, as the categories go.
-pub const ANNOUNCEMENTS: [&Announcements; 3] = [
+/// #raid-helper, where the Raid-Helper bot posts the raids' sign-ups: the raiding roster reads it
+/// (and signs up with its buttons), and nobody else posts in it (the leader and officers still can:
+/// they are Administrators, whom no entry stops).
+pub const RAID_HELPER: Announcements = Announcements {
+    key: "channel:raid-helper",
+    name: "raid-helper",
+    audience: Audience::AtLeast(Access::Trial),
+    posters: Posters::RaidHelper,
+};
+
+/// The Raid-Helper bot's username, by which it is found among the server's bots.
+pub const RAID_HELPER_BOT: &str = "Raid-Helper";
+
+/// The channels at the top of the list, top to bottom: the announcements channels, the most closed
+/// first, as the categories go, then #raid-helper.
+pub const ANNOUNCEMENTS: [&Announcements; 4] = [
     &RAIDER_ANNOUNCEMENTS,
     &MEMBER_ANNOUNCEMENTS,
     &PUBLIC_ANNOUNCEMENTS,
+    &RAID_HELPER,
 ];
 
 /// #wowhead-news, which someone made by hand to follow Wowhead's news channel, so the bot knows it
@@ -273,6 +301,65 @@ pub fn news_overwrites(everyone: RoleId) -> Vec<PermissionOverwrite> {
     vec![role(everyone, READ, POST)]
 }
 
+/// What the Raid-Helper bot may do in #raid-helper: post its sign-ups, keep them up to date, and
+/// ping for them.
+const RAID_HELPER_BOT_ALLOW: Permissions = READ
+    .union(POST)
+    .union(Permissions::EMBED_LINKS)
+    .union(Permissions::ATTACH_FILES)
+    .union(Permissions::ADD_REACTIONS)
+    .union(Permissions::USE_EXTERNAL_EMOJIS)
+    .union(Permissions::MENTION_EVERYONE)
+    .union(Permissions::MANAGE_MESSAGES)
+    .union(Permissions::MANAGE_THREADS);
+
+/// The permission entries of one of the channels at the top. `raid_helper` is the Raid-Helper
+/// bot's user id, when it is in the server: #raid-helper has an entry for it then.
+pub fn top_channel_overwrites(
+    channel: &Announcements,
+    roles: &Roles,
+    everyone: RoleId,
+    raid_helper: Option<UserId>,
+) -> Vec<PermissionOverwrite> {
+    match channel.posters {
+        Posters::Officers => announcements_overwrites(channel.audience, roles, everyone),
+        Posters::RaidHelper => {
+            raid_helper_overwrites(channel.audience, roles, everyone, raid_helper)
+        }
+    }
+}
+
+/// #raid-helper's permission entries: its readers read it and nobody posts (or starts threads) but
+/// the Raid-Helper bot.
+pub fn raid_helper_overwrites(
+    audience: Audience,
+    roles: &Roles,
+    everyone: RoleId,
+    raid_helper: Option<UserId>,
+) -> Vec<PermissionOverwrite> {
+    let mut overwrites = match audience {
+        Audience::Everyone => vec![role(everyone, READ, POST)],
+        Audience::AtLeast(level) => {
+            let mut overwrites = vec![role(everyone, Permissions::empty(), READ | POST)];
+            overwrites.extend(
+                Access::ALL
+                    .into_iter()
+                    .filter(|access| *access <= level)
+                    .map(|access| role(roles.get(access), READ, POST)),
+            );
+            overwrites
+        }
+    };
+    if let Some(bot) = raid_helper {
+        overwrites.push(PermissionOverwrite {
+            allow: RAID_HELPER_BOT_ALLOW,
+            deny: Permissions::empty(),
+            kind: PermissionOverwriteType::Member(bot),
+        });
+    }
+    overwrites
+}
+
 /// An announcements channel's permission entries: its readers (by `audience`) read it, and only the
 /// leader and officers post (or start threads). Its own, not a category's: it is in none.
 pub fn announcements_overwrites(
@@ -315,6 +402,44 @@ mod tests {
     const ROLES: Roles = Roles([LEADER, OFFICER, RAIDER, TRIAL, MEMBER, FRIEND]);
     const EVERYONE: RoleId = RoleId::new(100);
     const BOT: UserId = UserId::new(200);
+
+    #[test]
+    fn only_the_raid_helper_bot_posts_in_raid_helper() {
+        let helper = UserId::new(300);
+        let entries = top_channel_overwrites(&RAID_HELPER, &ROLES, EVERYONE, Some(helper));
+        let entry = |kind| entries.iter().find(|o| o.kind == kind).unwrap();
+        // Nobody but the raiding roster reads it.
+        let everyone = entry(PermissionOverwriteType::Role(EVERYONE));
+        assert!(everyone.deny.contains(READ | POST));
+        for (role, reads) in [
+            (LEADER, true),
+            (OFFICER, true),
+            (RAIDER, true),
+            (TRIAL, true),
+        ]
+        .into_iter()
+        .chain([(MEMBER, false), (FRIEND, false)])
+        {
+            let found = entries
+                .iter()
+                .find(|o| o.kind == PermissionOverwriteType::Role(role));
+            assert_eq!(found.is_some(), reads);
+            if let Some(found) = found {
+                assert_eq!(found.allow, READ);
+                assert!(found.deny.contains(POST), "nobody types there");
+            }
+        }
+        let bot = entry(PermissionOverwriteType::Member(helper));
+        assert!(bot.allow.contains(READ | POST | Permissions::EMBED_LINKS));
+        // Without the bot in the server, no entry for it.
+        let without = top_channel_overwrites(&RAID_HELPER, &ROLES, EVERYONE, None);
+        assert_eq!(without.len(), entries.len() - 1);
+        // The announcements channels are as before.
+        assert_eq!(
+            top_channel_overwrites(&RAIDER_ANNOUNCEMENTS, &ROLES, EVERYONE, Some(helper)),
+            announcements_overwrites(RAIDER_ANNOUNCEMENTS.audience, &ROLES, EVERYONE)
+        );
+    }
 
     #[test]
     fn each_rank_has_its_role() {

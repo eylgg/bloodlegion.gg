@@ -868,9 +868,16 @@
 			</div>
 			<p class="muted">
 				At the top of the channel list, in no category, in this order, where only the leader and
-				officers post. #public-announcements shows on the site's front page. The bot makes none on
-				its own: Create missing makes them.
+				officers post. #public-announcements shows on the site's front page. Under them
+				#raid-helper, which raiders and trials (and up) read and only the Raid-Helper bot posts in:
+				its sign-ups. The bot makes none on its own: Create missing makes them.
 			</p>
+			{#if !report.raid_helper_in_server}
+				<Alert variant="info">
+					The Raid-Helper bot (username Raid-Helper) is not in the server: once it is invited, Set
+					permissions lets it post in #raid-helper.
+				</Alert>
+			{/if}
 			{#if fixed === 'announcements'}
 				<Alert variant="success">The announcements channels are in place.</Alert>
 			{/if}
@@ -932,11 +939,12 @@
 			</div>
 			<p class="muted">
 				The bot's own permission entries on its categories and announcements channels: who may see
-				each, and who may post announcements. #wowhead-news, found by its name, is read by everyone
-				and posted in by nobody: Wowhead's news still arrives, since a follow posts through a
-				webhook, which permissions don't stop. Entries added by hand are left alone, and these are
-				set only with the button. None is for the bot itself: one it once kept there is removed (its
-				role's Administrator permission lets it see the channels).
+				each, and who may post announcements. #raid-helper denies posting to everyone, with one
+				entry letting the Raid-Helper bot post (and edit its sign-ups). #wowhead-news, found by its
+				name, is read by everyone and posted in by nobody: Wowhead's news still arrives, since a
+				follow posts through a webhook, which permissions don't stop. Entries added by hand are left
+				alone, and these are set only with the button. None is for the bot itself: one it once kept
+				there is removed (its role's Administrator permission lets it see the channels).
 			</p>
 			{#if fixed === 'permissions'}
 				<Alert variant="success">The bot's permissions are set.</Alert>
