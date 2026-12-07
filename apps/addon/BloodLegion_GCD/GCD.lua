@@ -1,11 +1,14 @@
--- Blood Legion - GCD: what you pressed on the global cooldown, and what is queued for the next.
+-- Blood Legion - GCD: a scrolling timeline of what you pressed on the global cooldown.
 --
---   [older presses] [NOW, with the GCD sweeping over it] [NEXT]
+--   [older GCDs ...........  newest] | now
 --
--- NOW is the spell that started the running GCD. To its left are earlier presses, newest
--- nearest, off-GCD ones (trinkets, Heroic Strike) too; a cast that was interrupted or failed is
--- greyed. NEXT is the spell the game has queued for when the GCD (or cast) ends, from the action
--- bars: a queued button is "current", as its highlight shows. Hidden when nothing is.
+-- Time runs right to left: each spell that started a GCD sits where it was pressed, with a bar
+-- under it as long as that GCD lasted, sliding left until it is SECONDS old. A gap between bars is
+-- time no GCD was running. A cast that was interrupted or failed after starting its GCD is greyed.
+--
+-- Only your own presses count: a spell is taken from UNIT_SPELLCAST_SENT, which the game sends for
+-- what you cast, never for procs (weapon enchants, trinket procs), and kept only if it started a
+-- GCD. Off-GCD ones (Heroic Strike, trinkets, potions) never do, so they never show.
 --
 -- There is no list of spells or GCD lengths: the game's own "Global Cooldown" spell (61304) has
 -- the GCD as its cooldown, so a class's shorter GCD, or anything speeding it up, is already in
@@ -13,20 +16,23 @@
 -- press took.
 --
 -- Forever has Midnight's combat restrictions: in combat a cooldown's start and duration can be
--- secret values, which addon code can't compare or do sums with, and `SetCooldown` refuses. Its
--- `isActive` stays a plain boolean. So this uses the numbers when they're plain, and otherwise
--- tells GCDs apart by watching `isActive` go off between them, and draws the sweep from the
--- game's duration object. `/bl gcd probe` shows what this client gives.
+-- secret values, which addon code can't compare or do sums with. Its `isActive` stays a plain
+-- boolean. So this uses the numbers when they're plain, and otherwise tells GCDs apart by watching
+-- `isActive` go off between them, timing each GCD by the clock. `/bl gcd probe` shows what this
+-- client gives.
 --
 -- `/bl gcd` unlocks it to drag and locks it again; `/bl gcd reset|hide|show|probe`. The position
 -- is saved in `BloodLegionGCDDB`.
 
 local GCD_SPELL = 61304
-local HISTORY = 4
-local SIZE, SMALL, GAP = 44, 32, 4
-local MAX_SLOT = 180 -- action bar slots
+local SECONDS = 8 -- how far back the timeline reaches
+local WIDTH, HEIGHT = 320, 40
+local ICON = 28
+local BAR = 4
+local PER_SECOND = WIDTH / SECONDS
+local POOL = SECONDS * 2 + 2 -- more GCDs than can fit, at the shortest GCD
 
--- Repeating attacks are "current" the whole time they're on, never queued.
+-- Repeating attacks are sent too, but are no press.
 local AUTO = { [6603] = true, [75] = true, [5019] = true } -- Attack, Auto Shot, Shoot
 
 local function isSecret(value)
@@ -67,7 +73,8 @@ end
 -- The frame.
 
 local frame = CreateFrame("Frame", "BloodLegionGCDFrame", UIParent)
-frame:SetSize(HISTORY * (SMALL + GAP) + SIZE + GAP + SMALL, SIZE)
+frame:SetSize(WIDTH, HEIGHT)
+frame:SetClipsChildren(true) -- marks slide out past the left edge
 frame:SetClampedToScreen(true)
 frame:SetMovable(true)
 frame:RegisterForDrag("LeftButton")
@@ -78,203 +85,196 @@ frame:SetScript("OnDragStop", function(self)
 	BloodLegionGCDDB.point, BloodLegionGCDDB.x, BloodLegionGCDDB.y = point, x, y
 end)
 
+local track = frame:CreateTexture(nil, "BACKGROUND")
+track:SetAllPoints()
+track:SetColorTexture(0, 0, 0, 0.35)
+
 -- Shown only while unlocked, so there is something to grab.
-local handle = frame:CreateTexture(nil, "BACKGROUND")
+local handle = frame:CreateTexture(nil, "BORDER")
 handle:SetAllPoints()
 handle:SetColorTexture(0.77, 0.12, 0.23, 0.35)
 
-local function makeIcon(size)
-	local icon = CreateFrame("Frame", nil, frame)
-	icon:SetSize(size, size)
-	icon.border = icon:CreateTexture(nil, "BACKGROUND")
-	icon.border:SetPoint("TOPLEFT", -1, 1)
-	icon.border:SetPoint("BOTTOMRIGHT", 1, -1)
-	icon.border:SetColorTexture(0, 0, 0, 1)
-	icon.texture = icon:CreateTexture(nil, "ARTWORK")
-	icon.texture:SetAllPoints()
-	icon.texture:SetTexCoord(0.07, 0.93, 0.07, 0.93) -- trims the stock icon border
-	icon:Hide()
-	return icon
+-- Now: the right edge.
+local nowLine = frame:CreateTexture(nil, "OVERLAY")
+nowLine:SetPoint("TOPRIGHT")
+nowLine:SetPoint("BOTTOMRIGHT")
+nowLine:SetWidth(2)
+nowLine:SetColorTexture(1, 1, 1, 0.8)
+
+-- A second's tick every second, faint, so gaps can be read.
+for s = 1, SECONDS - 1 do
+	local tick = frame:CreateTexture(nil, "BORDER")
+	tick:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -s * PER_SECOND, 0)
+	tick:SetSize(1, 6)
+	tick:SetColorTexture(1, 1, 1, 0.25)
 end
 
-local function label(icon, text)
-	local font = icon:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	font:SetPoint("BOTTOM", icon, "TOP", 0, 2)
-	font:SetText(text)
+-- The pool of marks: an icon where the GCD began, and a bar as long as it ran.
+local marks = {}
+for i = 1, POOL do
+	local mark = CreateFrame("Frame", nil, frame)
+	mark:SetSize(ICON, HEIGHT)
+	mark.bar = mark:CreateTexture(nil, "ARTWORK")
+	mark.bar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+	mark.bar:SetHeight(BAR)
+	mark.bar:SetColorTexture(0.77, 0.12, 0.23, 0.9)
+	mark.border = mark:CreateTexture(nil, "BACKGROUND")
+	mark.border:SetSize(ICON + 2, ICON + 2)
+	mark.border:SetColorTexture(0, 0, 0, 1)
+	mark.icon = mark:CreateTexture(nil, "ARTWORK")
+	mark.icon:SetSize(ICON, ICON)
+	mark.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) -- trims the stock icon border
+	mark.border:SetPoint("CENTER", mark.icon, "CENTER")
+	mark:Hide()
+	marks[i] = mark
 end
 
-local history = {}
-for i = 1, HISTORY do
-	local icon = makeIcon(SMALL)
-	icon:SetPoint("RIGHT", frame, "LEFT", (HISTORY - i + 1) * (SMALL + GAP) - GAP, 0)
-	icon:SetAlpha(0.7)
-	history[i] = icon
-end
+-- The GCDs, newest first: { icon, start, ends (nil while running), cast, failed }.
 
-local now = makeIcon(SIZE)
-now:SetPoint("LEFT", frame, "LEFT", HISTORY * (SMALL + GAP), 0)
-now.cooldown = CreateFrame("Cooldown", nil, now, "CooldownFrameTemplate")
-now.cooldown:SetAllPoints()
-label(now, "Now")
-
-local nextIcon = makeIcon(SMALL)
-nextIcon:SetPoint("LEFT", now, "RIGHT", GAP, 0)
-label(nextIcon, "Next")
-
--- The sweep: from the numbers when they're plain, else from the game's duration object, which
--- the cooldown frame takes even when what's in it is secret.
-local function sweep(start, duration)
-	if start then
-		now.cooldown:SetCooldown(start, duration)
-	elseif C_Spell and C_Spell.GetSpellCooldownDuration and now.cooldown.SetCooldownFromDurationObject then
-		pcall(function()
-			now.cooldown:SetCooldownFromDurationObject(C_Spell.GetSpellCooldownDuration(GCD_SPELL))
-		end)
-	end
-end
-
--- What was pressed, newest first. `current` is the one that started the running GCD.
-
-local presses = {}
-local byCast = {} -- castGUID -> press, to grey it if it fails
-local current
-local claimedStart -- that GCD's start, when it isn't secret
+local gcds = {}
+local byCast = {} -- castGUID -> GCD, to grey it if it fails
+local current -- the GCD running now
+local claimedStart -- its start, when it isn't secret
 local active = false -- whether a GCD was running when last looked
 
-local function show(icon, press)
-	if press then
-		icon.texture:SetTexture(press.icon)
-		icon.texture:SetDesaturated(press.failed or false)
-		icon:Show()
-	else
-		icon:Hide()
+local function forget(entry)
+	if entry.cast then
+		byCast[entry.cast] = nil
 	end
 end
 
-local function redraw()
-	show(now, current)
-	local i = 1
-	for _, press in ipairs(presses) do
-		if press ~= current and i <= HISTORY then
-			show(history[i], press)
-			i = i + 1
+local function draw(time)
+	local left = time - SECONDS
+	local shown = 0
+	for i = #gcds, 1, -1 do
+		local entry = gcds[i]
+		if (entry.ends or time) < left then
+			forget(entry)
+			table.remove(gcds, i)
 		end
 	end
-	for j = i, HISTORY do
-		show(history[j], nil)
+	for _, entry in ipairs(gcds) do
+		shown = shown + 1
+		local mark = marks[shown]
+		if not mark then
+			break
+		end
+		local x = WIDTH - (time - entry.start) * PER_SECOND
+		-- A running GCD's bar reaches now (with plain numbers its end is known, but still ahead).
+		local barEnd = WIDTH - (time - math.min(entry.ends or time, time)) * PER_SECOND
+		local barStart = math.max(x, 0)
+		mark.icon:ClearAllPoints()
+		mark.icon:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", x, BAR + 2)
+		mark.icon:SetTexture(entry.icon)
+		mark.icon:SetDesaturated(entry.failed or false)
+		mark.bar:ClearAllPoints()
+		mark.bar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", barStart, 0)
+		mark.bar:SetWidth(math.max(barEnd - barStart, 1))
+		mark.bar:SetDesaturated(entry.failed or false)
+		-- Icons fade as they near the left edge, where they slide out.
+		mark.icon:SetAlpha(math.min(1, math.max(0, (x + ICON) / ICON)))
+		mark:Show()
+	end
+	for i = shown + 1, POOL do
+		marks[i]:Hide()
 	end
 end
 
--- Each frame: when the GCD ends, NOW moves into the history.
+-- Each frame: close the running GCD when it ends, and scroll.
 frame:SetScript("OnUpdate", function()
+	local time = GetTime()
 	local running = gcd()
-	if not running and active then
+	if not running and active and current then
+		current.ends = current.ends or time
 		current, claimedStart = nil, nil
-		redraw()
 	end
 	active = running
+	draw(time)
 end)
 
-local function decide(press)
+-- Whether the spell's own cooldown is the GCD right now: true for a GCD spell just cast, false
+-- for an off-GCD one (and for one with a longer cooldown of its own); nil when secret.
+local function onGcd(spellID)
+	if not (C_Spell and C_Spell.GetSpellCooldown) then
+		return nil
+	end
+	local cd = C_Spell.GetSpellCooldown(spellID)
+	if cd and cd.isOnGCD ~= nil and not isSecret(cd.isOnGCD) then
+		return cd.isOnGCD == true
+	end
+end
+
+-- The shortest GCD there is (energy classes, haste), less a little: a GCD can't follow one that
+-- started more recently.
+local SHORTEST = 0.9
+
+local function decide(entry)
 	local running, start, duration = gcd()
 	if not running then
 		return
 	end
 	-- With plain numbers a new start is a new GCD, even back to back. With secret ones, a GCD is
-	-- free if none was claimed since `isActive` last went off.
+	-- free if none was claimed since `isActive` last went off; or, back to back (the spell queue
+	-- can start the next in the frame the last ends, so `isActive` never shows off), if the last
+	-- began long enough ago and this spell's cooldown is the GCD.
 	local free
 	if start then
 		free = start ~= claimedStart
 	else
 		free = current == nil
+			or (GetTime() - current.start >= SHORTEST and onGcd(entry.spell) == true)
 	end
-	if free then
-		current, claimedStart, active = press, start, true
-		sweep(start, duration)
+	if not free then
+		return
 	end
-	redraw()
+	local time = GetTime()
+	if current then
+		-- Back to back: the one before ended as this began.
+		current.ends = current.ends or (start or time)
+	end
+	entry.start = start or time
+	entry.ends = start and (start + duration) or nil
+	current, claimedStart, active = entry, start, true
+	table.insert(gcds, 1, entry)
+	if entry.cast then
+		byCast[entry.cast] = entry
+	end
+	while #gcds > POOL do
+		forget(table.remove(gcds))
+	end
 end
 
-local function pressed(castGUID, spellID)
+local function sent(castGUID, spellID)
 	if spellID == nil or isSecret(spellID) or AUTO[spellID] then
 		return
 	end
 	if isSecret(castGUID) then
 		castGUID = nil
 	end
-	if castGUID and byCast[castGUID] then
-		return
-	end
-	local name, icon = spellInfo(spellID)
+	local _, icon = spellInfo(spellID)
 	if not icon then
 		return
 	end
-	local press = { spell = spellID, name = name, icon = icon, cast = castGUID }
-	table.insert(presses, 1, press)
-	while #presses > HISTORY + 1 do
-		local old = table.remove(presses)
-		if old.cast then
-			byCast[old.cast] = nil
-		end
-	end
-	if castGUID then
-		byCast[castGUID] = press
-	end
-	redraw()
+	local entry = { spell = spellID, icon = icon, cast = castGUID }
 	-- A frame later, once the client has started the GCD the press set off.
 	if C_Timer and C_Timer.After then
 		C_Timer.After(0, function()
-			decide(press)
+			decide(entry)
 		end)
 	else
-		decide(press)
+		decide(entry)
 	end
 end
 
 local function failed(castGUID)
-	local press = castGUID and not isSecret(castGUID) and byCast[castGUID]
-	if press then
-		press.failed = true
-		redraw()
+	local entry = castGUID and not isSecret(castGUID) and byCast[castGUID]
+	if entry then
+		entry.failed = true
 	end
 end
 
--- What is queued: a non-repeating spell on the bars that is "current" but isn't the one being
--- cast right now.
-
-local function queued()
-	local casting = UnitCastingInfo("player") or UnitChannelInfo("player")
-	if isSecret(casting) then
-		casting = nil
-	end
-	for slot = 1, MAX_SLOT do
-		if HasAction(slot) and IsCurrentAction(slot) and not IsAutoRepeatAction(slot) then
-			local kind, id = GetActionInfo(slot)
-			if kind == "macro" and GetMacroSpell then
-				kind, id = "spell", GetMacroSpell(id)
-			end
-			if kind == "spell" and id and not isSecret(id) and not AUTO[id] then
-				local name, icon = spellInfo(id)
-				if icon and name ~= casting then
-					return icon
-				end
-			end
-		end
-	end
-end
-
-local function redrawNext()
-	local icon = queued()
-	if icon then
-		nextIcon.texture:SetTexture(icon)
-		nextIcon:Show()
-	else
-		nextIcon:Hide()
-	end
-end
-
--- `/bl gcd probe`: what this client gives for the things above, and for what could come next.
--- Bind it to a macro and run it in combat too, since that's when values turn secret.
+-- `/bl gcd probe`: what this client gives for the things above. Bind it to a macro and run it in
+-- combat too, since that's when values turn secret.
 
 local function describe(value)
 	if isSecret(value) then
@@ -312,18 +312,11 @@ local function probe(say)
 	for _, path in ipairs({
 		"issecretvalue",
 		"C_Spell.GetSpellCooldown",
-		"C_Spell.GetSpellCooldownDuration",
 		"C_Secrets.GetSpellCooldownSecrecy",
-		"C_CooldownViewer",
-		"IsCurrentAction",
-		"GetActionInfo",
-		"GetMacroSpell",
 	}) do
 		lines[#lines + 1] = has(path)
 	end
-	lines[#lines + 1] = "SetCooldownFromDurationObject: "
-		.. (now.cooldown.SetCooldownFromDurationObject and "yes" or "missing")
-	lines[#lines + 1] = "SpellQueueWindow: " .. tostring(GetCVar and GetCVar("SpellQueueWindow"))
+	lines[#lines + 1] = ("GCDs on the timeline: %d"):format(#gcds)
 	for _, line in ipairs(lines) do
 		DEFAULT_CHAT_FRAME:AddMessage("  " .. line)
 	end
@@ -356,11 +349,11 @@ local function command(rest)
 	if rest == "reset" then
 		db.point, db.x, db.y = nil, nil, nil
 		place()
-		say("GCD bar moved back to the middle.")
+		say("GCD timeline moved back to the middle.")
 	elseif rest == "hide" then
 		db.hidden = true
 		frame:Hide()
-		say("GCD bar hidden: /bl gcd show brings it back.")
+		say("GCD timeline hidden: /bl gcd show brings it back.")
 	elseif rest == "show" then
 		db.hidden = false
 		frame:Show()
@@ -368,7 +361,7 @@ local function command(rest)
 		probe(say)
 	else
 		lock(not db.locked)
-		say(db.locked and "GCD bar locked." or "GCD bar unlocked: drag it, then /bl gcd to lock it.")
+		say(db.locked and "GCD timeline locked." or "GCD timeline unlocked: drag it, then /bl gcd to lock it.")
 	end
 end
 
@@ -390,35 +383,15 @@ local events = {
 			frame:Hide()
 		end
 	end,
-	-- Sent is the moment of the press, so presses are in the order they were made, not the
-	-- order the server answers; one it turns down fails, and is greyed. Start and succeeded
-	-- catch any that sent misses (a cast is only recorded once).
+	-- Sent is the moment of the press, and only for what you cast yourself.
 	UNIT_SPELLCAST_SENT = function(unit, target, castGUID, spellID)
-		pressed(castGUID, spellID)
-	end,
-	UNIT_SPELLCAST_START = function(unit, castGUID, spellID)
-		pressed(castGUID, spellID)
-		redrawNext()
-	end,
-	UNIT_SPELLCAST_CHANNEL_START = function(unit, castGUID, spellID)
-		pressed(castGUID, spellID)
-		redrawNext()
-	end,
-	UNIT_SPELLCAST_SUCCEEDED = function(unit, castGUID, spellID)
-		pressed(castGUID, spellID)
-		redrawNext()
+		sent(castGUID, spellID)
 	end,
 	UNIT_SPELLCAST_INTERRUPTED = function(unit, castGUID)
 		failed(castGUID)
 	end,
 	UNIT_SPELLCAST_FAILED = function(unit, castGUID)
 		failed(castGUID)
-	end,
-	ACTIONBAR_UPDATE_STATE = redrawNext,
-	CURRENT_SPELL_CAST_CHANGED = redrawNext,
-	PLAYER_ENTERING_WORLD = function()
-		redraw()
-		redrawNext()
 	end,
 }
 

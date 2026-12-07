@@ -14,8 +14,9 @@ The website for Blood Legion, at [bloodlegion.com](https://bloodlegion.com).
   `Claws.tga`, is the site's `claws-512.png` at 128×128. Copy or link `apps/addon/BloodLegion` into
   the game's `_forever_/Interface/AddOns`. Sub-addons sit beside it, each in its own folder (which
   WoW needs) with `## Dependencies` and `## Group: BloodLegion`, and add `/bl` commands through
-  the core's `BloodLegion.commands`: `BloodLegion_GCD` ("Blood Legion - GCD") shows the spell that
-  started the running global cooldown, the presses before it, and the spell queued for the next
+  the core's `BloodLegion.commands`: `BloodLegion_GCD` ("Blood Legion - GCD") is a timeline
+  scrolling right to left over the last 8 seconds: each spell you pressed that started a global
+  cooldown, with a bar as long as that GCD, so gaps show; procs and off-GCD presses are left out
   (`/bl gcd` to unlock and move it; `/bl gcd probe` prints what Forever's API gives it, secret
   values in combat included, and saves it in `BloodLegionGCDDB.probe`).
 - `crates/bloodlegion-server`: the backend (Rust, axum, Postgres), shipped as the `bloodlegion-server` image.
