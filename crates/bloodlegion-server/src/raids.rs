@@ -279,14 +279,67 @@ pub async fn boss_detail(pool: &PgPool, id: i64) -> Result<BossDetail, RaidError
     })
 }
 
-/// What a boss is known to drop, for the item fields that name its loot: the items recorded from
-/// it, then those planned under it. Forever's bosses have no loot table to load, so this is the
-/// nearest there is; a new drop is still named by hand.
-pub async fn boss_items(pool: &PgPool, id: i64) -> Result<Vec<Drop>, RaidError> {
-    if db::find_boss(pool, id).await?.is_none() {
+/// An item a boss drops, for the item fields that name its loot.
+#[derive(Debug, PartialEq, serde::Serialize)]
+pub struct BossItem {
+    /// The game's item id, when known: always for a loot table drop.
+    pub game_item_id: Option<i32>,
+    /// The guild's item, once won (or planned).
+    pub item_id: Option<i64>,
+    pub name: String,
+    pub quality: String,
+    pub icon: Option<String>,
+    pub item_level: Option<i32>,
+    pub slot: Option<String>,
+    pub item_subclass: Option<String>,
+    /// How often the guild has won it from this boss.
+    pub count: i64,
+    /// Whether the boss's loot table (`data/raids.json`) lists it.
+    pub listed: bool,
+}
+
+/// What a boss drops, for the item fields that name its loot: its loot table, in order, then any
+/// other item recorded from it or planned under it, most dropped first.
+pub async fn boss_items(pool: &PgPool, id: i64) -> Result<Vec<BossItem>, RaidError> {
+    let Some(boss) = db::find_boss(pool, id).await? else {
         return external(RaidError::BossNotFound);
-    }
-    Ok(db::boss_items(pool, id).await?)
+    };
+    let table = db::boss_table(pool, id, catalog::loot(&boss.zone, &boss.name)).await?;
+    let listed: std::collections::HashSet<i32> = table.iter().map(|d| d.game_item_id).collect();
+    let mut items: Vec<BossItem> = table
+        .into_iter()
+        .map(|d| BossItem {
+            game_item_id: Some(d.game_item_id),
+            item_id: d.item_id,
+            name: d.name,
+            quality: d.quality,
+            icon: d.icon,
+            item_level: d.item_level,
+            slot: d.slot,
+            item_subclass: d.item_subclass,
+            count: d.count,
+            listed: true,
+        })
+        .collect();
+    items.extend(
+        db::boss_items(pool, id)
+            .await?
+            .into_iter()
+            .filter(|d| d.game_item_id.is_none_or(|g| !listed.contains(&g)))
+            .map(|d| BossItem {
+                game_item_id: d.game_item_id,
+                item_id: Some(d.item_id),
+                name: d.item_name,
+                quality: d.item_quality,
+                icon: d.item_icon,
+                item_level: None,
+                slot: None,
+                item_subclass: None,
+                count: d.count,
+                listed: false,
+            }),
+    );
+    Ok(items)
 }
 
 /* --- items --- */
@@ -1143,7 +1196,7 @@ mod tests {
         assert_eq!(
             known
                 .iter()
-                .map(|d| (d.item_name.as_str(), d.count))
+                .map(|d| (d.name.as_str(), d.count))
                 .collect::<Vec<_>>(),
             [
                 ("Head of Onyxia", 2),
@@ -1162,6 +1215,68 @@ mod tests {
             boss_items(&pool, i64::MAX).await,
             Err(Error::External(RaidError::BossNotFound))
         ));
+    }
+
+    #[sqlx::test]
+    async fn a_bosses_loot_table_comes_first_and_records_by_id(pool: PgPool) {
+        crate::game_items::load(&pool).await.unwrap();
+        let ids = characters(&pool, 1).await;
+        let council = bosses(&pool)
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|b| b.name == "Council of Thorns")
+            .expect("Council of Thorns is seeded");
+        let listed = catalog::loot(&council.zone, &council.name);
+        assert!(!listed.is_empty(), "data/raids.json lists its loot");
+        let hyjal = create_raid(&pool, &raid("hyjal-summit")).await.unwrap();
+        // Something won from it that the table does not list comes after the table.
+        record_loot(
+            &pool,
+            hyjal.id,
+            &named("Stray Ring", Some(council.id), None),
+        )
+        .await
+        .unwrap();
+
+        let shown = |items: Vec<BossItem>| {
+            items
+                .into_iter()
+                .map(|d| (d.game_item_id, d.listed, d.count))
+                .collect::<Vec<_>>()
+        };
+        let mut expected: Vec<_> = listed.iter().map(|&id| (Some(id), true, 0)).collect();
+        expected.push((None, false, 1));
+        assert_eq!(
+            shown(boss_items(&pool, council.id).await.unwrap()),
+            expected
+        );
+        let first = &boss_items(&pool, council.id).await.unwrap()[0];
+        assert!(
+            first.icon.is_some() && first.item_level.is_some(),
+            "{first:?}"
+        );
+
+        // Picking a table drop records it by its game id; it is still listed once, now counted.
+        record_loot(
+            &pool,
+            hyjal.id,
+            &LootInput {
+                boss_id: Some(council.id),
+                character_id: Some(ids[0]),
+                item_id: None,
+                item_name: None,
+                item_quality: None,
+                game_item_id: Some(listed[0]),
+            },
+        )
+        .await
+        .unwrap();
+        expected[0].2 = 1;
+        assert_eq!(
+            shown(boss_items(&pool, council.id).await.unwrap()),
+            expected
+        );
     }
 
     #[sqlx::test]

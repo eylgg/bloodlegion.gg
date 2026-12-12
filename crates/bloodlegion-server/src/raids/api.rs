@@ -11,7 +11,7 @@ use crate::extract::{GuildMember, Officer, SameOrigin};
 use crate::{Result, State};
 
 use super::{
-    Attendee, Boss, BossDetail, Drop, Item, ItemDetail, ItemInput, LootEntry, LootFilter,
+    Attendee, Boss, BossDetail, BossItem, Item, ItemDetail, ItemInput, LootEntry, LootFilter,
     LootInput, LootUpdate, Placement, Raid, RaidDetail, RaidError, RaidInput, calendar, catalog,
     effects, priorities,
 };
@@ -274,12 +274,13 @@ async fn boss_detail(
     Ok(Json(super::boss_detail(&state.pool, id).await?))
 }
 
-/// `GET /api/bosses/{id}/items`: the items a boss is known to drop.
+/// `GET /api/bosses/{id}/items`: the items a boss drops: its loot table, then any other item
+/// recorded from it or planned under it.
 async fn boss_items(
     state: State,
     _user: GuildMember,
     Path(id): Path<i64>,
-) -> Result<Json<Vec<Drop>>, RaidError> {
+) -> Result<Json<Vec<BossItem>>, RaidError> {
     Ok(Json(super::boss_items(&state.pool, id).await?))
 }
 

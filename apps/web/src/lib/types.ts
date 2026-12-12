@@ -781,6 +781,24 @@ export type BossDrop = {
 	count: number;
 };
 
+/** An item a boss drops, for the fields that name its loot: its loot table first, then others. */
+export type BossItem = {
+	/** Always set for a loot table drop. */
+	game_item_id: number | null;
+	/** The guild's item, once won or planned. */
+	item_id: number | null;
+	name: string;
+	quality: Quality;
+	icon: string | null;
+	item_level: number | null;
+	slot: string | null;
+	item_subclass: string | null;
+	/** How often the guild has won it from this boss. */
+	count: number;
+	/** Whether the boss's loot table lists it. */
+	listed: boolean;
+};
+
 /** One drop of a boss's loot table: an item id `data/raids.json` lists, from the item mirror. */
 export type TableDrop = {
 	game_item_id: number;

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { api } from '$lib/api';
 	import { QUALITY_COLOR } from '$lib/guild';
-	import type { BossDrop, GameItemPage, GameItemSummary, Quality } from '$lib/types';
+	import type { BossItem, GameItemPage, GameItemSummary, Quality } from '$lib/types';
 	import { itemIcon } from '$lib/wow/items';
 
 	/**
@@ -9,9 +9,9 @@
 	 * `selected`; typing anything else clears it, leaving a plain name (an item the mirror does not
 	 * know).
 	 *
-	 * With a `boss`, it suggests only what that boss is known to drop (recorded from it, or planned
-	 * under it), from the first focus, and picking one names the guild's item; a name it does not
-	 * know is a new drop.
+	 * With a `boss`, it suggests what that boss drops, from the first focus: its loot table
+	 * (`data/raids.json`), then anything else recorded from it or planned under it. Picking a loot
+	 * table drop selects it by its game id; a name it does not know is a new drop.
 	 */
 	let {
 		name = $bindable(''),
@@ -42,7 +42,7 @@
 
 	/* --- a boss's drops --- */
 
-	let drops = $state<BossDrop[]>([]);
+	let drops = $state<BossItem[]>([]);
 	// The icon of the boss's item last picked, until the name changes.
 	let pickedIcon = $state<string | null>(null);
 
@@ -55,26 +55,48 @@
 		if (id === undefined) return;
 		let current = true;
 		api
-			.get<BossDrop[]>(`/api/bosses/${id}/items`)
+			.get<BossItem[]>(`/api/bosses/${id}/items`)
 			.then((found) => current && (drops = found))
 			.catch(() => {});
 		return () => (current = false);
 	});
 
 	const query = $derived(name.trim().toLowerCase());
-	const matches = $derived(
-		drops.filter((d) => d.item_name.toLowerCase().includes(query)).slice(0, 12)
-	);
+	const matches = $derived(drops.filter((d) => d.name.toLowerCase().includes(query)).slice(0, 12));
 	// A typed name that matches none of the boss's items: it will be a new one.
 	const newDrop = $derived(query.length > 0 && matches.length === 0);
 	const count = $derived(boss ? matches.length : suggestions.length);
 
-	function pickDrop(drop: BossDrop) {
-		selected = null;
-		name = drop.item_name;
-		pickedIcon = drop.item_icon;
+	function pickDrop(drop: BossItem) {
+		// A drop the item mirror knows is picked by its game id, like a search result.
+		selected =
+			drop.game_item_id === null
+				? null
+				: {
+						id: drop.game_item_id,
+						name: drop.name,
+						quality: drop.quality,
+						item_level: drop.item_level ?? 0,
+						required_level: 0,
+						slot: drop.slot ?? '',
+						item_subclass: drop.item_subclass ?? '',
+						icon: drop.icon,
+						guild_item_id: drop.item_id,
+						drops: drop.count
+					};
+		name = drop.name;
+		pickedIcon = drop.icon;
 		open = false;
 	}
+
+	const describe = (drop: BossItem) =>
+		[
+			[drop.item_subclass, drop.slot].filter(Boolean).join(' '),
+			drop.item_level === null ? '' : `ilvl ${drop.item_level}`,
+			drop.count > 0 ? `dropped ${drop.count}×` : drop.listed ? '' : 'in the loot plan'
+		]
+			.filter(Boolean)
+			.join(' · ');
 
 	function input() {
 		selected = null;
@@ -167,22 +189,20 @@
 	{/if}
 	{#if open && boss}
 		<ul role="listbox" id={listbox}>
-			{#each matches as drop, i (drop.item_id)}
+			{#each matches as drop, i (`${drop.game_item_id}:${drop.item_id}`)}
 				<li role="option" aria-selected={i === active}>
 					<button type="button" class:active={i === active} onmousedown={() => pickDrop(drop)}>
-						{#if drop.item_icon}
-							<img src={itemIcon(drop.item_icon)} alt="" width="24" height="24" />
+						{#if drop.icon}
+							<img src={itemIcon(drop.icon)} alt="" width="24" height="24" />
 						{/if}
-						{@render itemName(drop.item_name, drop.item_quality)}
-						<span class="meta">
-							{drop.count > 0 ? `Dropped ${drop.count}×` : 'In the loot plan'}
-						</span>
+						{@render itemName(drop.name, drop.quality)}
+						<span class="meta">{describe(drop)}</span>
 					</button>
 				</li>
 			{/each}
 			{#if drops.length === 0}
 				<li class="hint">
-					Nothing recorded from {boss.name} yet. Type the item's name to add its first drop.
+					No loot listed for {boss.name} yet. Type the item's name to add its first drop.
 				</li>
 			{:else if newDrop}
 				<li class="hint">“{name.trim()}” is new: it will be added as a {boss.name} drop.</li>
