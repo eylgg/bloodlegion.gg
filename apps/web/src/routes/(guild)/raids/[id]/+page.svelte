@@ -259,7 +259,7 @@
 				<label class="field">
 					Won by
 					<select bind:value={winner}>
-						<option value="">Nobody (disenchanted or banked)</option>
+						<option value="">Disenchanted</option>
 						<optgroup label="In this raid">
 							{#each attendees as attendee (attendee.character_id)}
 								<option value={String(attendee.character_id)}>{fullName(attendee)}</option>

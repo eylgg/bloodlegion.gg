@@ -308,6 +308,18 @@ async fn item_detail(
     Ok(Json(super::item_detail(&state.pool, id).await?))
 }
 
+/// `GET /api/items/game/{game_item_id}`: the guild's item for one of the game's items, by the
+/// game's own id; 404 until the guild has one.
+async fn item_detail_by_game_item(
+    state: State,
+    _user: GuildMember,
+    Path(game_item_id): Path<i32>,
+) -> Result<Json<ItemDetail>, RaidError> {
+    Ok(Json(
+        super::item_detail_by_game_item(&state.pool, game_item_id).await?,
+    ))
+}
+
 async fn update_item(
     state: State,
     _: SameOrigin,
@@ -432,4 +444,5 @@ pub fn router() -> Router<State> {
             "/items/{id}",
             get(item_detail).put(update_item).delete(delete_item),
         )
+        .route("/items/game/{game_item_id}", get(item_detail_by_game_item))
 }

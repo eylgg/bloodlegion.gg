@@ -47,10 +47,7 @@
 		timer = setTimeout(() => navigate({ q: query.trim() }), 250);
 	}
 
-	const href = (item: GameItemSummary) =>
-		item.guild_item_id !== null
-			? resolve('/(guild)/items/[id]', { id: String(item.guild_item_id) })
-			: resolve('/(guild)/items/game/[id]', { id: String(item.id) });
+	const href = (item: GameItemSummary) => resolve('/(guild)/items/[id]', { id: String(item.id) });
 
 	// The tooltip of the row under the pointer, fetched on first hover.
 	let hovered = $state<{ item: GameItem; top: number; left: number } | null>(null);
@@ -86,13 +83,18 @@
 </div>
 
 <p class="muted">
-	Every epic and legendary item, synced from Blizzard: Classic Era until WoW: Forever's is
-	available. Items the guild has won show how often.
+	Every item the bosses drop, from WoW: Forever's item database. Items the guild has won show how
+	often.
 </p>
 
 {#if adding}
 	<ItemForm
-		onsaved={(item) => goto(resolve('/(guild)/items/[id]', { id: String(item.id) }))}
+		onsaved={(item) =>
+			goto(
+				item.game_item_id !== null
+					? resolve('/(guild)/items/[id]', { id: String(item.game_item_id) })
+					: resolve('/(guild)/items/guild/[id]', { id: String(item.id) })
+			)}
 		oncancel={() => (adding = false)}
 	/>
 {/if}

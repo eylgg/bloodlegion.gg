@@ -9,17 +9,32 @@
 	import LootTable from '$lib/components/guild/LootTable.svelte';
 	import ItemTooltip from '$lib/components/guild/ItemTooltip.svelte';
 	import ItemForm from '../ItemForm.svelte';
-	import type { Item } from '$lib/types';
+	import type { Item, Quality } from '$lib/types';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	// Edited in place, and reset when the page moves to another item.
-	let item = $derived<Item>(data.detail.item);
+	const gameItem = $derived(data.gameItem);
+	// The guild's item, once won; edited in place, and reset when the page moves to another item.
+	let item = $derived<Item | null>(data.detail?.item ?? null);
 	let editing = $state(false);
 	let error = $state('');
 
+	const name = $derived(item?.name ?? gameItem?.name ?? `Item ${data.id}`);
+	const quality = $derived((item?.quality ?? gameItem?.quality ?? 'epic') as Quality);
+	const facts = $derived(
+		[
+			QUALITY_LABEL[quality],
+			gameItem && [gameItem.item_subclass, gameItem.slot].filter(Boolean).join(' '),
+			gameItem && `Item level ${gameItem.item_level}`,
+			`Item ${data.id}`
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
+
 	async function remove() {
+		if (!item) return;
 		error = '';
 		try {
 			await api.del(`/api/items/${item.id}`);
@@ -31,18 +46,22 @@
 </script>
 
 <svelte:head>
-	<title>{item.name} | Blood Legion</title>
+	<title>{name} | Blood Legion</title>
 </svelte:head>
 
 <div class="page-head">
 	<div>
-		<p class="kicker">
-			{QUALITY_LABEL[item.quality]}{item.game_item_id ? ` · Item ${item.game_item_id}` : ''}
+		<p class="kicker">{facts}</p>
+		<h1 style:color={QUALITY_COLOR[quality] ?? '#fff'}>{name}</h1>
+		<p class="muted">
+			{#if item}
+				Won {item.drops} {item.drops === 1 ? 'time' : 'times'}
+			{:else}
+				Not won by the guild yet.
+			{/if}
 		</p>
-		<h1 style:color={QUALITY_COLOR[item.quality]}>{item.name}</h1>
-		<p class="muted">Won {item.drops} {item.drops === 1 ? 'time' : 'times'}</p>
 	</div>
-	{#if data.officer && !editing}
+	{#if item && data.officer && !editing}
 		<div class="actions">
 			<Button variant="secondary" size="small" onclick={() => (editing = true)}>Edit</Button>
 			{#if item.drops === 0}
@@ -60,41 +79,43 @@
 
 {#if error}<Alert variant="error">{error}</Alert>{/if}
 
-{#if data.gameItem?.preview}
+{#if gameItem?.preview}
 	<section>
 		<ItemTooltip
-			preview={data.gameItem.preview}
-			name={item.name}
-			quality={data.gameItem.quality}
-			icon={data.gameItem.icon}
+			preview={gameItem.preview}
+			{name}
+			quality={gameItem.quality}
+			icon={gameItem.icon}
 		/>
-		<p class="muted small">
-			From the game's item database (Classic Era until WoW: Forever's is available).
-		</p>
 	</section>
 {/if}
 
-{#if editing}
+{#if item && editing}
 	<ItemForm
 		{item}
-		onsaved={(saved) => {
-			item = saved;
+		onsaved={async (saved) => {
 			editing = false;
+			// A new game id is a new address.
+			if (saved.game_item_id !== null && saved.game_item_id !== data.id) {
+				await goto(resolve('/(guild)/items/[id]', { id: String(saved.game_item_id) }));
+			} else if (saved.game_item_id === null) {
+				await goto(resolve('/(guild)/items/guild/[id]', { id: String(saved.id) }));
+			} else {
+				item = saved;
+			}
 		}}
 		oncancel={() => (editing = false)}
 	/>
 {/if}
 
-<section>
-	<h2>Won by</h2>
-	<LootTable loot={data.detail.loot} empty="Nobody yet." />
-</section>
+{#if data.detail}
+	<section>
+		<h2>Won by</h2>
+		<LootTable loot={data.detail.loot} empty="Nobody yet." />
+	</section>
+{/if}
 
 <style>
-	.small {
-		font-size: var(--text-sm);
-	}
-
 	.actions {
 		display: flex;
 		gap: var(--space-2);

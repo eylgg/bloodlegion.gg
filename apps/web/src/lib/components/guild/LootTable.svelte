@@ -86,7 +86,7 @@
 										cls={entry.class}
 									/>
 								{:else}
-									<span class="muted">Nobody (disenchanted or banked)</span>
+									<span class="muted">Disenchanted</span>
 								{/if}
 							</td>
 						{/if}

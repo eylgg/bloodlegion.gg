@@ -450,6 +450,18 @@ pub async fn item_detail(pool: &PgPool, id: i64) -> Result<ItemDetail, RaidError
     Ok(ItemDetail { item, loot })
 }
 
+/// The guild's item for the game's item `game_item_id`, with who won it.
+pub async fn item_detail_by_game_item(
+    pool: &PgPool,
+    game_item_id: i32,
+) -> Result<ItemDetail, RaidError> {
+    let mut conn = pool.acquire().await?;
+    match db::item_id_by_game_item(&mut conn, game_item_id).await? {
+        Some(id) => item_detail(pool, id).await,
+        None => external(RaidError::ItemNotFound),
+    }
+}
+
 /* --- raids --- */
 
 /// A raid as stored, with the counts the listings show.
@@ -1277,6 +1289,16 @@ mod tests {
             shown(boss_items(&pool, council.id).await.unwrap()),
             expected
         );
+        // Its page is found by the game's id.
+        let detail = item_detail_by_game_item(&pool, listed[0]).await.unwrap();
+        assert_eq!(
+            (detail.item.game_item_id, detail.loot.len()),
+            (Some(listed[0]), 1)
+        );
+        assert!(matches!(
+            item_detail_by_game_item(&pool, 1).await,
+            Err(Error::External(RaidError::ItemNotFound))
+        ));
     }
 
     #[sqlx::test]

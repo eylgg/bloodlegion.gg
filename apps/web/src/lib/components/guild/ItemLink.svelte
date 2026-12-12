@@ -6,8 +6,8 @@
 	import ItemTooltip from './ItemTooltip.svelte';
 
 	/**
-	 * An item's name in its quality color, linking to its page: the guild's item (`id`), else the
-	 * mirror's (`gameItemId`). An item the mirror knows shows its icon, and its tooltip on hover
+	 * An item's name in its quality color, linking to its page: by the game's item id
+	 * (`gameItemId`) when known, else by the guild's own number (`id`). An item the mirror knows shows its icon, and its tooltip on hover
 	 * or focus.
 	 */
 	let {
@@ -24,11 +24,12 @@
 		gameItemId?: number | null;
 	} = $props();
 
+	// By the game's id when it is known, as the game numbers it; else by the guild's own number.
 	const href = $derived(
-		id !== null
-			? resolve('/(guild)/items/[id]', { id: String(id) })
-			: gameItemId !== null
-				? resolve('/(guild)/items/game/[id]', { id: String(gameItemId) })
+		gameItemId !== null
+			? resolve('/(guild)/items/[id]', { id: String(gameItemId) })
+			: id !== null
+				? resolve('/(guild)/items/guild/[id]', { id: String(id) })
 				: undefined
 	);
 
@@ -64,7 +65,7 @@
 		onfocus={show}
 		onblur={() => (open = false)}
 	>
-		{#if icon}<img src={itemIcon(icon)} alt="" width="18" height="18" />{/if}<span>[{name}]</span>
+		{#if icon}<img src={itemIcon(icon)} alt="" width="18" height="18" />{/if}<span>{name}</span>
 	</a>
 	{#if open && item?.preview}
 		<div
