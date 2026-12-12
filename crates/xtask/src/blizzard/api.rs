@@ -1,4 +1,4 @@
-//! The parts of Battle.net's Game Data API the sync reads: item search (the listing), an item's
+//! The parts of Battle.net's Game Data API the sync reads: item search (by name), an item's
 //! own page (the tooltip), a spell's page, their media (the icon), and Blizzard's render service,
 //! which serves the icon images.
 
@@ -23,7 +23,7 @@ const RENDER_ICONS: &[&str] = &[
     "https://render.worldofwarcraft.com/us/icons/56",
 ];
 
-/// The most results a search page holds; the listing pages by id ranges past it.
+/// The most results a search page holds.
 pub const SEARCH_PAGE_SIZE: usize = 1000;
 
 /// Where a client credentials token comes from.
@@ -305,27 +305,27 @@ impl Client {
         .await
     }
 
-    /// One page of items of `quality` (`EPIC`), by id from `from_id`.
-    pub async fn search(&self, quality: &str, from_id: i32) -> anyhow::Result<Vec<Summary>> {
-        retry(|| self.search_once(quality, from_id)).await
+    /// The items whose names match `name`: the API matches by words, so this is more than the
+    /// item of exactly that name.
+    pub async fn search_name(&self, name: &str) -> anyhow::Result<Vec<Summary>> {
+        retry(|| self.search_name_once(name)).await
     }
 
-    async fn search_once(&self, quality: &str, from_id: i32) -> anyhow::Result<Vec<Summary>> {
+    async fn search_name_once(&self, name: &str) -> anyhow::Result<Vec<Summary>> {
         let mut url = self.url("/data/wow/search/item")?;
         url.query_pairs_mut()
-            .append_pair("quality.type", quality)
+            .append_pair(&format!("name.{LOCALE}"), name)
             .append_pair("orderby", "id")
-            .append_pair("_pageSize", &SEARCH_PAGE_SIZE.to_string())
-            .append_pair("id", &format!("[{from_id},]"));
+            .append_pair("_pageSize", &SEARCH_PAGE_SIZE.to_string());
         let page: SearchPage = self
             .http
             .get(url)
             .bearer_auth(&self.token)
             .send()
             .await
-            .context("searching items")?
+            .context("searching items by name")?
             .error_for_status()
-            .with_context(|| "searching items")?
+            .context("searching items by name")?
             .json()
             .await
             .context("reading an item search page")?;

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO game_items (id, name, quality, item_level, required_level, inventory_type, slot, item_class, item_subclass, is_equippable, icon) VALUES (900001, 'Footwraps of Serenity', 'epic', 70, 60, 'feet', 'Feet', 'Armor', 'Cloth', true, 'inv_boots_07')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "f49f15f2f445ca87c96403ec0f20193934a589dd9e61a50e59168f82994730a0"
+}

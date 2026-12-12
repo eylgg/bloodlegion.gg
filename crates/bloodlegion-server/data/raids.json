@@ -29,7 +29,10 @@
       "Anara Chillwind",
       "Elder Minderel",
       "Tracker Stillwind",
-      "Council of Thorns",
+      {
+        "name": "Council of Thorns",
+        "loot": [278455, 278522]
+      },
       "Nythus the Dreambound",
       "The Wild King"
     ]

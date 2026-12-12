@@ -1,0 +1,105 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT l.id AS \"game_item_id!\", coalesce(g.name, '#' || l.id) AS \"name!\",\n               coalesce(g.quality, i.quality, 'epic') AS \"quality!\",\n               g.item_level AS \"item_level?\", g.slot AS \"slot?\",\n               g.item_subclass AS \"item_subclass?\", g.icon AS \"icon?\", i.id AS \"item_id?\",\n               (SELECT count(*) FROM loot x WHERE x.item_id = i.id AND x.boss_id = $1) AS \"count!\"\n        FROM UNNEST($2::int[]) WITH ORDINALITY AS l(id, position)\n        LEFT JOIN game_items g ON g.id = l.id\n        LEFT JOIN items i ON i.game_item_id = l.id\n        ORDER BY l.position\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "game_item_id!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "quality!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "item_level?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "game_items",
+            "name": "item_level"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "slot?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_items",
+            "name": "slot"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "item_subclass?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_items",
+            "name": "item_subclass"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "icon?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_items",
+            "name": "icon"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "item_id?",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "items",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4Array"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      false,
+      false,
+      false,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "bae47d8aff8942d6bc7a89fc95dc6e785c0c02a95711fd0c444a216268c150ca"
+}

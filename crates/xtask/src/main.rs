@@ -48,6 +48,12 @@ enum BlizzardCmd {
         #[arg(long, value_enum)]
         only: Vec<blizzard::Part>,
     },
+    /// Find items by name on the Game Data API, to get the ids a boss's `loot` lists in
+    /// `data/raids.json`. Needs `BATTLENET_CLIENT_ID` and `BATTLENET_CLIENT_SECRET`.
+    Search {
+        /// The item's name, or words of it.
+        name: String,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -497,6 +503,7 @@ fn main() -> Result<()> {
         },
         Cmd::Blizzard { command } => match command {
             BlizzardCmd::Sync { only } => blizzard::sync(&workspace, &only)?,
+            BlizzardCmd::Search { name } => blizzard::search(&name)?,
         },
     }
     Ok(())

@@ -2,7 +2,8 @@ use sqlx::{PgConnection, PgPool};
 use time::{OffsetDateTime, PrimitiveDateTime};
 
 use super::{
-    Attendee, Boss, Drop, Item, LOOT_LIMIT, LootEntry, LootFilter, LootRow, Raid, RaidRow, calendar,
+    Attendee, Boss, Drop, Item, LOOT_LIMIT, LootEntry, LootFilter, LootRow, Raid, RaidRow,
+    TableDrop, calendar,
 };
 use crate::characters::CharacterSpec;
 use crate::users::UserId;
@@ -55,6 +56,29 @@ pub async fn boss_drops(pool: &PgPool, id: i64) -> sqlx::Result<Vec<Drop>> {
         ORDER BY count(*) DESC, i.name_normalized
         "#,
         id,
+    )
+    .fetch_all(pool)
+    .await
+}
+
+/// The items `ids` (a boss's loot table, in its order) from the mirror, with the guild's item
+/// for each once won and how often it came from the boss `boss_id`.
+pub async fn boss_table(pool: &PgPool, boss_id: i64, ids: &[i32]) -> sqlx::Result<Vec<TableDrop>> {
+    sqlx::query_as!(
+        TableDrop,
+        r#"
+        SELECT l.id AS "game_item_id!", coalesce(g.name, '#' || l.id) AS "name!",
+               coalesce(g.quality, i.quality, 'epic') AS "quality!",
+               g.item_level AS "item_level?", g.slot AS "slot?",
+               g.item_subclass AS "item_subclass?", g.icon AS "icon?", i.id AS "item_id?",
+               (SELECT count(*) FROM loot x WHERE x.item_id = i.id AND x.boss_id = $1) AS "count!"
+        FROM UNNEST($2::int[]) WITH ORDINALITY AS l(id, position)
+        LEFT JOIN game_items g ON g.id = l.id
+        LEFT JOIN items i ON i.game_item_id = l.id
+        ORDER BY l.position
+        "#,
+        boss_id,
+        ids,
     )
     .fetch_all(pool)
     .await

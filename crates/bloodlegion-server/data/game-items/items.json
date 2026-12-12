@@ -1,3 +1,4 @@
 [
-
+{"id":278455,"name":"Footwraps of Serenity","quality":"epic","item_level":65,"required_level":60,"inventory_type":"feet","slot":"Feet","item_class":"Armor","item_subclass":"","is_equippable":true,"icon":"132562","preview":null},
+{"id":278522,"name":"Footpads of the Sisterhood","quality":"epic","item_level":65,"required_level":60,"inventory_type":"feet","slot":"Feet","item_class":"Armor","item_subclass":"Leather","is_equippable":true,"icon":"132542","preview":null}
 ]

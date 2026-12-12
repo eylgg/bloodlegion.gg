@@ -781,8 +781,25 @@ export type BossDrop = {
 	count: number;
 };
 
+/** One drop of a boss's loot table: an item id `data/raids.json` lists, from the item mirror. */
+export type TableDrop = {
+	game_item_id: number;
+	/** The mirror's name; `#18563` until the mirror has the item. */
+	name: string;
+	quality: Quality;
+	item_level: number | null;
+	slot: string | null;
+	item_subclass: string | null;
+	icon: string | null;
+	/** The guild's item, once won. */
+	item_id: number | null;
+	/** How often the guild has won it from this boss. */
+	count: number;
+};
+
 export type BossDetail = {
 	boss: Boss;
+	table: TableDrop[];
 	kills: number;
 	drops: BossDrop[];
 	loot: LootEntry[];

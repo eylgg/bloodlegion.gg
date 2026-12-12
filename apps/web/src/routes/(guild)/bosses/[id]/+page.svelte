@@ -27,6 +27,32 @@
 </div>
 
 <section>
+	<h2>Loot table</h2>
+	{#if detail.table.length === 0}
+		<p class="muted">No loot listed for this boss yet.</p>
+	{:else}
+		<ul class="table">
+			{#each detail.table as drop (drop.game_item_id)}
+				<li>
+					<ItemLink
+						id={drop.item_id}
+						name={drop.name}
+						quality={drop.quality}
+						icon={drop.icon}
+						gameItemId={drop.game_item_id}
+					/>
+					<span class="muted">
+						{[drop.item_subclass, drop.slot].filter(Boolean).join(' ')}
+					</span>
+					<span class="muted">{drop.item_level === null ? '' : `ilvl ${drop.item_level}`}</span>
+					<span class="muted">{drop.count === 0 ? '' : `won ${drop.count}×`}</span>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+</section>
+
+<section>
 	<h2>Drops</h2>
 	{#if detail.drops.length === 0}
 		<p class="muted">Nothing recorded yet.</p>
@@ -66,6 +92,23 @@
 		list-style: none;
 	}
 
+	.table {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		max-width: 44rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.table li {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 9rem 4rem 4.5rem;
+		align-items: center;
+		gap: var(--space-3);
+	}
+
 	.drops li {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 8rem 3rem 2.5rem;
@@ -90,6 +133,23 @@
 	}
 
 	@media (max-width: 34rem) {
+		.table {
+			display: flex;
+			flex-direction: column;
+			gap: var(--space-2);
+			max-width: 44rem;
+			margin: 0;
+			padding: 0;
+			list-style: none;
+		}
+
+		.table li {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) 9rem 4rem 4.5rem;
+			align-items: center;
+			gap: var(--space-3);
+		}
+
 		.drops li {
 			grid-template-columns: minmax(0, 1fr) 3rem 2.5rem;
 		}

@@ -1,0 +1,12 @@
+[package]
+name = "bloodlegion-watcher"
+version = "0.1.0"
+edition = "2024"
+# eframe 0.38 needs 1.95, newer than the rest of the workspace.
+rust-version = "1.95"
+description = "Watches the game's combat log for who cast your buffs and who is missing them, on a second screen"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+clap = { version = "4.6.2", features = ["derive"] }
+eframe = { version = "0.38.0", features = ["persistence"] }

@@ -6,8 +6,9 @@
 	import ItemTooltip from './ItemTooltip.svelte';
 
 	/**
-	 * An item's name in its quality color, linking to its page. An item the mirror knows shows
-	 * its icon, and its tooltip on hover or focus.
+	 * An item's name in its quality color, linking to its page: the guild's item (`id`), else the
+	 * mirror's (`gameItemId`). An item the mirror knows shows its icon, and its tooltip on hover
+	 * or focus.
 	 */
 	let {
 		id,
@@ -16,12 +17,20 @@
 		icon = null,
 		gameItemId = null
 	}: {
-		id: number;
+		id: number | null;
 		name: string;
 		quality: Quality;
 		icon?: string | null;
 		gameItemId?: number | null;
 	} = $props();
+
+	const href = $derived(
+		id !== null
+			? resolve('/(guild)/items/[id]', { id: String(id) })
+			: gameItemId !== null
+				? resolve('/(guild)/items/game/[id]', { id: String(gameItemId) })
+				: undefined
+	);
 
 	let open = $state(false);
 	let item = $state<GameItem | null>(null);
@@ -48,7 +57,7 @@
 <span class="wrap" bind:this={anchor}>
 	<a
 		class="item"
-		href={resolve('/(guild)/items/[id]', { id: String(id) })}
+		{href}
 		style:color={QUALITY_COLOR[quality]}
 		onmouseenter={show}
 		onmouseleave={() => (open = false)}

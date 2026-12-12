@@ -2,6 +2,10 @@
 //! repository (`data/raids.json`), embedded, and synced to the database on every migrate
 //! ([`sync`]) like the item snapshot, so each deploy has the raids of its own commit. The database
 //! keeps each zone's size (`raid_zones`) so it can cap a raid's attendance.
+//!
+//! A boss is its name, or its name and `loot`: the game ids of the items it drops, written in by
+//! hand as the guild sees them, since Forever's raids have no loot database to load. The items are
+//! the item mirror's (`data/game-items/items.json`); the boss's page reads its list from here.
 
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -22,7 +26,47 @@ pub struct Zone {
     pub size: i64,
     /// In encounter order.
     #[serde(skip_serializing)]
-    pub bosses: Vec<String>,
+    pub bosses: Vec<Boss>,
+}
+
+/// A boss of the file and what it drops.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Boss {
+    pub name: String,
+    /// The game's item ids.
+    pub loot: Vec<i32>,
+}
+
+impl<'de> Deserialize<'de> for Boss {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Full {
+            name: String,
+            #[serde(default)]
+            loot: Vec<i32>,
+        }
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Entry {
+            Name(String),
+            Full(Full),
+        }
+        Ok(match Entry::deserialize(deserializer)? {
+            Entry::Name(name) => Boss {
+                name,
+                loot: Vec::new(),
+            },
+            Entry::Full(Full { name, loot }) => Boss { name, loot },
+        })
+    }
+}
+
+/// The item ids the file lists for the boss `name` of `zone`; none for a boss it does not have.
+pub fn loot(zone: &str, name: &str) -> &'static [i32] {
+    find(zone)
+        .and_then(|zone| zone.bosses.iter().find(|boss| boss.name == name))
+        .map_or(&[], |boss| boss.loot.as_slice())
 }
 
 /// The zones of `data/raids.json`, which a test checks parses.
@@ -33,7 +77,8 @@ pub fn find(slug: &str) -> Option<&'static Zone> {
     ZONES.iter().find(|zone| zone.slug == slug)
 }
 
-/// Reads a raids file: unique slugs, sizes in whole groups, unique bosses within a zone.
+/// Reads a raids file: unique slugs, sizes in whole groups, unique bosses within a zone, and each
+/// boss's drops positive item ids, each listed once.
 fn parse(raids: &str) -> anyhow::Result<Vec<Zone>> {
     let zones: Vec<Zone> = serde_json::from_str(raids).context("reading data/raids.json")?;
     let mut slugs = HashSet::new();
@@ -46,7 +91,13 @@ fn parse(raids: &str) -> anyhow::Result<Vec<Zone>> {
         );
         let mut bosses = HashSet::new();
         for boss in &zone.bosses {
-            anyhow::ensure!(bosses.insert(boss), "{}: {boss} listed twice", zone.slug);
+            let name = &boss.name;
+            anyhow::ensure!(bosses.insert(name), "{}: {name} listed twice", zone.slug);
+            let mut drops = HashSet::new();
+            for &id in &boss.loot {
+                anyhow::ensure!(id > 0, "{}: {name}: {id} is not an item id", zone.slug);
+                anyhow::ensure!(drops.insert(id), "{}: {name}: {id} listed twice", zone.slug);
+            }
         }
     }
     Ok(zones)
@@ -89,9 +140,9 @@ async fn sync_zones(pool: &PgPool, listed: &[Zone]) -> sqlx::Result<SyncedRaids>
         zone_names.push(zone.name.clone());
         sizes.push(zone.size as i32);
         zone_positions.push(position);
-        for (position, name) in (0..).zip(&zone.bosses) {
+        for (position, boss) in (0..).zip(&zone.bosses) {
             zones.push(zone.slug.clone());
-            names.push(name.clone());
+            names.push(boss.name.clone());
             positions.push(position);
         }
     }
@@ -253,13 +304,9 @@ mod tests {
         assert_eq!(names[names.len() - 2..], ["Old Bandalar", "Old Onyxia"]);
         assert!(!names.contains(&"Barrow King".to_string()));
         for zone in ZONES.iter() {
-            let order: Vec<_> = names.iter().filter(|n| zone.bosses.contains(n)).collect();
-            assert_eq!(
-                order,
-                zone.bosses.iter().collect::<Vec<_>>(),
-                "{}",
-                zone.slug
-            );
+            let listed: Vec<_> = zone.bosses.iter().map(|b| &b.name).collect();
+            let order: Vec<_> = names.iter().filter(|n| listed.contains(n)).collect();
+            assert_eq!(order, listed, "{}", zone.slug);
         }
 
         // A boss missing from the database comes back; a second sync changes nothing.
@@ -279,6 +326,40 @@ mod tests {
                 }
             }
         );
+    }
+
+    #[sqlx::test]
+    async fn a_loot_table_shows_the_mirrors_items(pool: PgPool) {
+        sync(&pool).await.unwrap();
+        sqlx::query!(
+            "INSERT INTO game_items (id, name, quality, item_level, required_level, inventory_type, \
+             slot, item_class, item_subclass, is_equippable, icon) VALUES \
+             (900001, 'Footwraps of Serenity', 'epic', 70, 60, 'feet', 'Feet', 'Armor', 'Cloth', \
+             true, 'inv_boots_07')"
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let boss = &crate::raids::bosses(&pool).await.unwrap()[0];
+        // In the listed order; an id the mirror lacks shows by its number.
+        let table: Vec<_> = super::super::db::boss_table(&pool, boss.id, &[900002, 900001])
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|d| (d.game_item_id, d.name, d.icon))
+            .collect();
+        assert_eq!(
+            table,
+            [
+                (900002, "#900002".to_string(), None),
+                (
+                    900001,
+                    "Footwraps of Serenity".to_string(),
+                    Some("inv_boots_07".to_string())
+                ),
+            ]
+        );
+        assert_eq!(loot("hyjal-summit", "No Such Boss"), &[] as &[i32]);
     }
 
     #[sqlx::test]
@@ -337,6 +418,10 @@ mod tests {
             r#"[{"slug": "a", "name": "A", "size": 12, "bosses": []}]"#,
             r#"[{"slug": "a", "name": "A", "size": 10, "bosses": ["X", "X"]}]"#,
             r#"[{"slug": "a", "name": "A", "size": 10}]"#,
+            r#"[{"slug": "a", "name": "A", "size": 10, "bosses": [{"name": "X", "loot": [5, 5]}]}]"#,
+            r#"[{"slug": "a", "name": "A", "size": 10, "bosses": [{"name": "X", "loot": ["Y"]}]}]"#,
+            r#"[{"slug": "a", "name": "A", "size": 10, "bosses": [{"name": "X", "loot": [0]}]}]"#,
+            r#"[{"slug": "a", "name": "A", "size": 10, "bosses": [{"name": "X", "drops": []}]}]"#,
         ] {
             assert!(parse(bad).is_err(), "{bad}");
         }

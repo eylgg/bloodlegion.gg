@@ -228,9 +228,30 @@ pub struct Drop {
     pub count: i64,
 }
 
+/// One drop of a boss's loot table (`data/raids.json`), with what the item mirror and the guild
+/// know of it.
+#[derive(Debug, serde::Serialize)]
+pub struct TableDrop {
+    pub game_item_id: i32,
+    /// The mirror's name; `#18563` until the mirror has the item.
+    pub name: String,
+    /// The mirror's, else the guild's item's, else epic.
+    pub quality: String,
+    pub item_level: Option<i32>,
+    pub slot: Option<String>,
+    pub item_subclass: Option<String>,
+    pub icon: Option<String>,
+    /// The guild's item, once it has been won.
+    pub item_id: Option<i64>,
+    /// How often the guild has won it from this boss.
+    pub count: i64,
+}
+
 #[derive(Debug, serde::Serialize)]
 pub struct BossDetail {
     pub boss: Boss,
+    /// What it drops, as the loot table lists it.
+    pub table: Vec<TableDrop>,
     /// Raids that recorded loot from it: the kills the site knows of.
     pub kills: i64,
     /// Most dropped first.
@@ -243,6 +264,7 @@ pub async fn boss_detail(pool: &PgPool, id: i64) -> Result<BossDetail, RaidError
         return external(RaidError::BossNotFound);
     };
     Ok(BossDetail {
+        table: db::boss_table(pool, id, catalog::loot(&boss.zone, &boss.name)).await?,
         kills: db::boss_kills(pool, id).await?,
         drops: db::boss_drops(pool, id).await?,
         loot: db::loot(

@@ -25,6 +25,13 @@ The website for Blood Legion, at [bloodlegion.com](https://bloodlegion.com).
   Blood Legion account. The same binary is the admin CLI.
 - `crates/bloodlegion-client`: the companion app on the computer that plays. It sends the roster
   the addon saved to the site, for the race to 60 (see [The race to 60](#the-race-to-60)).
+- `crates/bloodlegion-watcher`: Blood Legion Watcher, a window for a second screen that follows
+  the game's combat log (`/combatlog`, with Advanced Combat Logging on) and shows, for each buff
+  it watches, whose is on you with the time left, everyone casting it, and who in your group is
+  missing it. Addons cannot see a buff's caster in combat any more; the log file still can. It
+  watches Battle Shout unless given `--buff "NAME=SECONDS"` (again for each buff; the log does not
+  say how long a buff lasts). `cargo run -p bloodlegion-watcher --release`, or `--game` if the game
+  is not in its default folder.
 - `crates/bloodlegion-macros`: the `Problem` derive the backend's error responses use.
 - `crates/xtask`: the local dev stack and image builds (`cargo xtask ...`).
 
@@ -562,9 +569,17 @@ The credentials are the `battlenet` sign-in client's. Battle.net's Game Data API
 Forever's namespace (`static-forever-us`), which it does not serve yet: until it does, the sync
 says so and leaves the items as they are. Icons come from Blizzard's render service. A call that fails for a moment (a timeout, a 5xx, a 429) is retried.
 
-- **Items**: every epic and legendary item, with its tooltip and icon name, fetched again (a few
-  minutes); only icons not already vendored are downloaded, and icons no item uses any more are
-  removed. An item that still fails keeps its last snapshot entry.
+- **Items**: exactly the items the bosses' loot tables list, with their tooltips and icon names.
+  A boss in `crates/bloodlegion-server/data/raids.json` is a name, or a name and the game ids of
+  what it drops, written in by hand as the guild sees them:
+
+  ```json
+  { "name": "Council of Thorns", "loot": [12345, 12346] }
+  ```
+
+  `cargo xtask blizzard search "Footwraps of Serenity"` finds an item's id by name (same
+  credentials). Only icons not already vendored are downloaded, and icons no item uses any more
+  are removed. An item that still fails keeps its last snapshot entry.
 - **Classes**: each class's and talent tree's icon, by the game's icon name.
 
 ## Images
