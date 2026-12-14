@@ -3,7 +3,7 @@
 //! and won its loot, which is how a second seed skips a zone and how unseed finds them again.
 
 use sqlx::PgPool;
-use time::{Duration, OffsetDateTime};
+use time::{Date, Duration};
 
 use super::{LootInput, RaidError, RaidInput, catalog};
 use crate::Result;
@@ -55,7 +55,8 @@ fn items(boss: &str, index: usize) -> [(String, &'static str); 3] {
 
 /// Makes the test raids of each zone that has none yet, from the test characters `characters`.
 /// Every boss of the zone drops two of its three items each raid, a different two each time.
-pub async fn seed(pool: &PgPool, characters: &[i64]) -> Result<SeedReport, RaidError> {
+/// The raids are in the weeks before `today`.
+pub async fn seed(pool: &PgPool, characters: &[i64], today: Date) -> Result<SeedReport, RaidError> {
     let mut report = SeedReport::default();
     if characters.is_empty() {
         return Ok(report);
@@ -66,7 +67,6 @@ pub async fn seed(pool: &PgPool, characters: &[i64]) -> Result<SeedReport, RaidE
     let seeded = seeded_raids(pool, &characters).await?;
     let bosses = super::bosses(pool).await?;
     let raid_time = crate::guild::settings(pool).await?.default_raid_time;
-    let today = OffsetDateTime::now_utc().date();
     let mut drops = 0;
 
     for (z, zone) in catalog::ZONES.iter().enumerate() {
@@ -205,6 +205,10 @@ mod tests {
     use crate::characters::tests::input;
     use crate::guild::{Rank, tests::member};
 
+    /// Seeding counts back from here, not the clock, so its raids stay out of the weeks the
+    /// tests' own raids are in (week 1 starts with the release, 2026-12-09).
+    const TODAY: Date = time::macros::date!(2026 - 12 - 01);
+
     async fn test_characters(pool: &PgPool) -> Vec<i64> {
         crate::characters::seed(pool).await.unwrap();
         crate::characters::seeded_ids(pool).await.unwrap()
@@ -213,7 +217,7 @@ mod tests {
     #[sqlx::test]
     async fn every_boss_drops_loot_once_per_zone(pool: PgPool) {
         let characters = test_characters(&pool).await;
-        let report = seed(&pool, &characters).await.unwrap();
+        let report = seed(&pool, &characters, TODAY).await.unwrap();
         assert_eq!(report.raids, (catalog::ZONES.len() * RAIDS_PER_ZONE) as u64);
 
         let bosses = super::super::bosses(&pool).await.unwrap();
@@ -235,14 +239,14 @@ mod tests {
             "some loot goes unclaimed"
         );
 
-        let again = seed(&pool, &characters).await.unwrap();
+        let again = seed(&pool, &characters, TODAY).await.unwrap();
         assert_eq!((again.raids, again.loot), (0, 0));
     }
 
     #[sqlx::test]
     async fn unseed_keeps_real_raids(pool: PgPool) {
         let characters = test_characters(&pool).await;
-        seed(&pool, &characters).await.unwrap();
+        seed(&pool, &characters, TODAY).await.unwrap();
 
         // A real raid a test character joined, with an item of a test item's name.
         let ey = member(&pool, "Ey", Rank::Raider).await;

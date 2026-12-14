@@ -614,9 +614,10 @@ pub async fn characters_seed() -> Result<()> {
     let characters = crate::characters::seeded_ids(&pool)
         .await
         .context("finding the test characters")?;
-    let report = crate::raids::seed::seed(&pool, &characters)
-        .await
-        .context("making the test raids")?;
+    let report =
+        crate::raids::seed::seed(&pool, &characters, time::OffsetDateTime::now_utc().date())
+            .await
+            .context("making the test raids")?;
     eprintln!(
         "made {} test raids with {} loot (zones that had test raids skipped)",
         report.raids, report.loot
