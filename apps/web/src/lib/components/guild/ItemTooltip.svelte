@@ -17,10 +17,13 @@
 	const color = $derived(QUALITY_COLOR[quality as Quality] ?? '#ffffff');
 	const rgb = (c?: { r: number; g: number; b: number }) =>
 		c ? `rgb(${c.r}, ${c.g}, ${c.b})` : undefined;
-	// The order the game lists requirements in.
+	// The snapshot sorts a tooltip's keys, so the game's order is restored here: who can use it
+	// (classes, races) before what it requires (level, skill, reputation).
+	const FIRST = ['playable_classes', 'playable_races'];
 	const requirements = $derived(
-		Object.values(preview.requirements ?? {})
-			.map((r) => r?.display_string)
+		Object.entries(preview.requirements ?? {})
+			.sort(([a], [b]) => Number(FIRST.includes(b)) - Number(FIRST.includes(a)))
+			.map(([, r]) => r?.display_string)
 			.filter((s): s is string => Boolean(s))
 	);
 	const price = $derived(preview.sell_price?.display_strings);
