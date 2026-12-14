@@ -28,13 +28,19 @@
       "Kathris the Haunted",
       "Anara Chillwind",
       "Elder Minderel",
-      "Tracker Stillwind",
+      {
+        "name": "Tracker Stillwind",
+        "loot": [279042]
+      },
       {
         "name": "Council of Thorns",
         "loot": [278455, 278522]
       },
       "Nythus the Dreambound",
-      "The Wild King"
+      {
+        "name": "The Wild King",
+        "loot": [291869, 278481, 278427, 279025, 279024]
+      }
     ]
   },
   {
