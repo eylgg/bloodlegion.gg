@@ -1,7 +1,8 @@
 //! What the bot keeps in the server, as the site has it: a role for each access level (the leader,
-//! officers, raiders, trials, members, friends; the public have none), and five categories that
+//! officers, raiders, trials, members, friends; the public have none), and six categories that
 //! follow the levels, each open to its level and the ones above it: Friends to everyone but the
-//! public, Members to everyone but the public and the friends. Three channels besides, at the top of the list in no category,
+//! public, Members to everyone but the public and the friends, and Trials (feedback on the
+//! trials) to raiders and up, above Raiders. Three channels besides, at the top of the list in no category,
 //! where only the leader and officers post:
 //! #public-announcements, which everyone reads (and the site shows), #member-announcements, and
 //! #raider-announcements, for the raiding roster. Under them #raid-helper, which the raiding roster
@@ -128,11 +129,17 @@ pub struct Category {
 
 /// The bot's categories, top to bottom, the most closed first; made in this order, so they line up
 /// that way in Discord.
-pub const CATEGORIES: [Category; 5] = [
+pub const CATEGORIES: [Category; 6] = [
     Category {
         key: "category:officers",
         name: "Officers",
         audience: Audience::AtLeast(Access::Officer),
+    },
+    // Where raiders and up talk about the trials (feedback on them), so the trials don't see it.
+    Category {
+        key: "category:trials",
+        name: "Trials",
+        audience: Audience::AtLeast(Access::Raider),
     },
     Category {
         key: "category:raiders",
@@ -484,6 +491,20 @@ mod tests {
 
         let officers = category_overwrites(audience("category:officers"), &ROLES, EVERYONE);
         assert_eq!(viewers(&officers), vec![Role(LEADER), Role(OFFICER)]);
+
+        // Feedback on the trials: raiders and up, not the trials themselves.
+        let trials = category_overwrites(audience("category:trials"), &ROLES, EVERYONE);
+        assert_eq!(
+            viewers(&trials),
+            vec![Role(LEADER), Role(OFFICER), Role(RAIDER)]
+        );
+        let order: Vec<_> = CATEGORIES.iter().map(|c| c.name).collect();
+        assert_eq!(
+            order,
+            [
+                "Officers", "Trials", "Raiders", "Members", "Friends", "Public"
+            ]
+        );
 
         let members = category_overwrites(audience("category:members"), &ROLES, EVERYONE);
         assert_eq!(

@@ -458,8 +458,9 @@ the client keep them current:
 
 The guild's Discord server is kept by a bot, the same Discord application members link (step 4
 above). It keeps a role for each access level (Leader, Officer, Raider, Trial, Member, Friend; none for
-the public) and five categories that follow the levels, each open to its level and those above it,
-top to bottom: Officers (leader and officers), Raiders (leader, officers, raiders, trials), Members
+the public) and six categories that follow the levels, each open to its level and those above it,
+top to bottom: Officers (leader and officers), Trials (leader, officers, raiders: for feedback on
+the trials, who don't see it), Raiders (leader, officers, raiders, trials), Members
 (every role but Friend), Friends (every role: everyone but the public), and Public (everyone). It keeps three announcements channels
 besides, at the top of the channel list in no category, where only the leader and officers post,
 top to bottom: #raider-announcements, for the leader, officers, raiders, and trials;
@@ -580,6 +581,7 @@ says so and leaves the items as they are. Icons come from Blizzard's render serv
   `cargo xtask blizzard search "Footwraps of Serenity"` finds an item's id by name (same
   credentials). Only icons not already vendored are downloaded, and icons no item uses any more
   are removed. An item that still fails keeps its last snapshot entry.
+
 - **Classes**: each class's and talent tree's icon, by the game's icon name.
 
 ## Images

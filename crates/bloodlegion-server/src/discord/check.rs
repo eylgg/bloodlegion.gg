@@ -1129,7 +1129,7 @@ mod tests {
     }
 
     /// The id the category has in [`server`]: 101 to 104 for Officers, Raiders, Members, and
-    /// Public, and 105 for Friends.
+    /// Public, 105 for Friends, and 106 for Trials.
     fn category_id(key: &str) -> u64 {
         match key {
             "category:officers" => 101,
@@ -1137,13 +1137,14 @@ mod tests {
             "category:members" => 103,
             "category:public" => 104,
             "category:friends" => 105,
+            "category:trials" => 106,
             other => panic!("no such category: {other}"),
         }
     }
 
     /// A server where the bot made everything: roles 1 to 5 (Leader to Member, with Raider renamed
-    /// by hand) and 8 (Friend), categories 101 to 105 in order (Officers, Raiders, Members, Friends
-    /// at 105, Public at 104), and #announcements (201) in Public. Under the bot's own role (99)
+    /// by hand) and 8 (Friend), categories 101 to 106 in order (Officers, Trials at 106, Raiders,
+    /// Members, Friends at 105, Public at 104), and #announcements (201) in Public. Under the bot's own role (99)
     /// and above the bot's roles, the server keeps Veteran (6) and a booster role (7).
     fn server(members: Vec<ServerMember>) -> Snapshot {
         let mut objects: HashMap<String, u64> = Access::ALL
@@ -1194,14 +1195,15 @@ mod tests {
             bot_id: 1000,
             channels: vec![
                 category(101, "Officers", 0),
-                category(102, "Raiders", 1),
-                category(103, "Members", 2),
-                category(104, "Public", 4),
+                category(102, "Raiders", 2),
+                category(103, "Members", 3),
+                category(104, "Public", 5),
                 text(201, "announcements", 104),
                 text(202, "general", 103),
                 text(203, "chat", 103),
-                // Last here, so the channels before it keep their places in this list.
-                category(105, "Friends", 3),
+                // Last here, so the channels before them keep their places in this list.
+                category(105, "Friends", 4),
+                category(106, "Trials", 1),
             ],
             objects,
         }
@@ -1386,6 +1388,7 @@ mod tests {
             channels,
             vec![
                 ("Officers", 0),
+                ("Trials", 0),
                 ("Raiders", 0),
                 ("Members", 2),
                 ("Friends", 0),
@@ -1429,6 +1432,7 @@ mod tests {
             ids,
             vec![
                 Some("101"),
+                Some("106"),
                 Some("102"),
                 Some("103"),
                 Some("105"),

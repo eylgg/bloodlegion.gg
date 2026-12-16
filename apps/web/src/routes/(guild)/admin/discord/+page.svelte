@@ -845,7 +845,7 @@
 					{#if !report.categories_in_order}
 						<ConfirmButton
 							disabled={fixing !== null}
-							question="Put the Officers, Raiders, Members, and Public categories in order? The server's other categories stay where they are."
+							question="Put the Officers, Trials, Raiders, Members, Friends, and Public categories in order? The server's other categories stay where they are."
 							confirmLabel="Fix"
 							confirmVariant="primary"
 							onconfirm={() => fix('categories')}
