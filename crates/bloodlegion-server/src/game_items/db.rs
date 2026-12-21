@@ -92,6 +92,21 @@ pub async fn upsert_items(conn: &mut PgConnection, items: &str) -> sqlx::Result<
     .await
 }
 
+/// Gives the guild's items the name and quality of the mirror's item they are, so a snapshot that
+/// renames an item renames the loot already won. Returns how many changed.
+pub async fn refresh_guild_items(conn: &mut PgConnection) -> sqlx::Result<u64> {
+    Ok(sqlx::query!(
+        r#"
+        UPDATE items i SET name = g.name, quality = g.quality
+        FROM game_items g
+        WHERE i.game_item_id = g.id AND (i.name, i.quality) IS DISTINCT FROM (g.name, g.quality)
+        "#
+    )
+    .execute(&mut *conn)
+    .await?
+    .rows_affected())
+}
+
 /// Drops the items not in `ids`, unless the guild has an item for them, then the icons neither in
 /// `icons` (the snapshot's, kept for items to come) nor used by an item. Returns how many items
 /// went.

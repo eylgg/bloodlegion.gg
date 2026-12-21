@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE items i SET name = g.name, quality = g.quality\n        FROM game_items g\n        WHERE i.game_item_id = g.id AND (i.name, i.quality) IS DISTINCT FROM (g.name, g.quality)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "61bfd1dee32a718aa8d3c99d74567454aedef4c101f838b6d64be24ed7bfcff5"
+}

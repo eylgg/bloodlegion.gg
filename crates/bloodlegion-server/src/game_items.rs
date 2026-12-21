@@ -1,12 +1,14 @@
 //! A local mirror of the game's item database, so the site shows items, icons, and tooltips from
-//! its own database instead of a third party's. Until Battle.net's API serves WoW: Forever it
-//! has no items: Classic Era's are not Forever's, so the snapshot keeps only the game's icons until
-//! the real items can be had.
+//! its own database instead of a third party's. It holds the items the raids' bosses drop (their
+//! ids are the loot tables in `raids.json`).
 //!
 //! The mirror is a snapshot in the repository (`data/game-items`): `cargo xtask blizzard sync`
-//! fetches it from the API, and the server embeds it. [`load`] puts it in the database after every migrate
-//! (the server runs one on start), when its hash differs from the one last loaded, so the site
-//! works offline and every deploy has the items of its own commit.
+//! fetches it from Battle.net's API, keeping the entries written by hand for items the API does not
+//! serve yet, and the server embeds it. [`load`] puts it in the database after every migrate (the
+//! server runs one on start), when its hash differs from the one last loaded: items it adds or
+//! changes are stored, the loot the guild has won takes their new names, and items it no longer has
+//! go, unless the guild has won one. So the site works offline and every deploy has the items of
+//! its own commit.
 
 pub mod api;
 mod db;
@@ -142,6 +144,7 @@ async fn load_snapshot(
     let ids = db::upsert_items(&mut tx, items)
         .await
         .context("loading the snapshot's items")?;
+    db::refresh_guild_items(&mut tx).await?;
     let pruned = db::prune(&mut tx, &ids, &names).await?;
     db::set_snapshot_sha256(&mut tx, &sha256).await?;
     tx.commit().await?;
@@ -213,9 +216,9 @@ mod tests {
             load_snapshot(&pool, &first, icons).await.unwrap(),
             Loaded::Unchanged
         );
-        let item = find(&pool, 16800).await.unwrap().unwrap();
-        assert_eq!(item.preview.unwrap()["armor"]["value"], 70);
-        assert_eq!(item.summary.icon.as_deref(), Some("inv_boots_07"));
+        let boots_found = find(&pool, 16800).await.unwrap().unwrap();
+        assert_eq!(boots_found.preview.unwrap()["armor"]["value"], 70);
+        assert_eq!(boots_found.summary.icon.as_deref(), Some("inv_boots_07"));
         assert_eq!(
             icon(&pool, "inv_jewelry_ring_15").await.unwrap().unwrap().0,
             "image/png"
@@ -254,6 +257,22 @@ mod tests {
         assert!(icon(&pool, "inv_jewelry_ring_15").await.unwrap().is_some());
         assert!(icon(&pool, "inv_misc_gem_01").await.unwrap().is_some());
 
+        // Renaming an item the guild has won renames its loot too.
+        let mut band = item(17063, "Band of Accuria", "epic", "inv_jewelry_ring_15");
+        band["name"] = "Band of Accuria the Bold".into();
+        band["quality"] = "legendary".into();
+        load_snapshot(&pool, &snapshot(&[band]), icons)
+            .await
+            .unwrap();
+        let guild = sqlx::query!("SELECT name, quality FROM items WHERE game_item_id = 17063")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            (guild.name.as_str(), guild.quality.as_str()),
+            ("Band of Accuria the Bold", "legendary")
+        );
+
         // Browsing finds by any part of the name; unfiltered, it pages through everything.
         load_snapshot(&pool, &first, icons).await.unwrap();
         let names = |page: Page| page.items.into_iter().map(|i| i.name).collect::<Vec<_>>();
@@ -285,7 +304,6 @@ mod tests {
 
     #[test]
     fn the_embedded_snapshot_parses_and_has_its_icons() {
-        // No items until the mirror has WoW: Forever's; the icons stay for them.
         let items: Vec<serde_json::Value> = serde_json::from_str(ITEMS).unwrap();
         let icons: std::collections::HashSet<_> = ICONS.iter().map(|(name, ..)| *name).collect();
         assert!(!icons.is_empty());
