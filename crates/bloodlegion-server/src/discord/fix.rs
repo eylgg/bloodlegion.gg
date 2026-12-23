@@ -1,4 +1,4 @@
-//! The fixes a superuser can ask for on the Discord page: none is ever done on its own.
+//! The fixes an officer can ask for on the Discord page: none is ever done on its own.
 //!
 //! - Putting the bot's categories and roles in the site's order. The bot's own items move only
 //!   among the places they already hold, so every other category or role keeps its place in the
@@ -191,6 +191,13 @@ pub fn role_moves(
 
 #[derive(Debug, thiserror::Error, Problem)]
 pub enum FixError {
+    #[error("superusers only")]
+    #[problem(
+        status = FORBIDDEN,
+        title = "Superusers Only",
+        detail = "Only a superuser gives the leader's or officers' role to everyone holding another."
+    )]
+    SuperusersOnly,
     #[error("the bot is not set up")]
     #[problem(
         status = CONFLICT,

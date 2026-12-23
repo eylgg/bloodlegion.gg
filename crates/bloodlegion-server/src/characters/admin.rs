@@ -1,4 +1,4 @@
-//! The superusers' page of every character on the site, in the guild or not and played or not,
+//! The officers' page of every character on the site, in the guild or not and played or not,
 //! with who plays each and whether the guild's latest roster upload named it.
 
 use axum::routing::get;
@@ -6,11 +6,11 @@ use axum::{Json, Router};
 use sqlx::PgPool;
 use time::{OffsetDateTime, serde::iso8601};
 
-use crate::extract::Admin;
+use crate::extract::Officer;
 use crate::users::UserId;
 use crate::{Result, State};
 
-/// A character as the superusers' characters page shows it.
+/// A character as the characters page shows it.
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
 pub struct AdminCharacter {
     pub id: i64,
@@ -57,12 +57,12 @@ pub async fn list(pool: &PgPool) -> sqlx::Result<Vec<AdminCharacter>> {
     .await
 }
 
-/// `GET /api/admin/characters`: [`list`]. Superusers only.
-async fn list_all(state: State, _admin: Admin) -> Result<Json<Vec<AdminCharacter>>> {
+/// `GET /api/admin/characters`: [`list`]. Officers only.
+async fn list_all(state: State, _officer: Officer) -> Result<Json<Vec<AdminCharacter>>> {
     Ok(Json(list(&state.pool).await?))
 }
 
-/// The superusers' routes, under `/api/admin`.
+/// The Administration pages' routes, under `/api/admin`.
 pub fn admin_router() -> Router<State> {
     Router::new().route("/characters", get(list_all))
 }

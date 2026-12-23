@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import { api, errorMessage } from '$lib/api';
-	import { RANKS, RANK_LABEL, formatDate, playerPath } from '$lib/guild';
+	import { RANK_LABEL, canSetRank, formatDate, playerPath, rankChoices } from '$lib/guild';
 	import Alert from '$lib/components/Alert.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import CharacterLink from '$lib/components/guild/CharacterLink.svelte';
@@ -138,7 +138,7 @@
 
 <div class="page-head">
 	<div>
-		<p class="kicker">Superusers only</p>
+		<p class="kicker">Officers only</p>
 		<h1>Users</h1>
 	</div>
 </div>
@@ -149,9 +149,9 @@
 	an admin, or by a password sign-in, has none until its member connects one from their profile.
 	Read characters reads a member's Battle.net characters now, as a sign-in does, with the token from
 	their last sign-in; it lasts about a day, after which they need to sign in again. A rename follows
-	the same rules as signing up. Picking a rank sets it at once, any rank for anyone, your own
-	included; it changes what they see on the site, and nothing in Discord until the roles are fixed
-	on the Discord page.
+	the same rules as signing up. Picking a rank sets it at once: only the leader makes or unmakes
+	officers, and only a superuser a leader or their own rank. It changes what they see on the site,
+	and nothing in Discord until the roles are fixed on the Discord page.
 </p>
 
 {#if error}<Alert variant="error">{error}</Alert>{/if}
@@ -246,16 +246,20 @@
 							{/if}
 						</td>
 						<td>
-							<select
-								aria-label={`${account.username}'s rank`}
-								value={account.guild_rank}
-								disabled={ranking !== null}
-								onchange={(event) => setRank(account, event.currentTarget.value as Rank)}
-							>
-								{#each RANKS as rank (rank)}
-									<option value={rank}>{RANK_LABEL[rank]}</option>
-								{/each}
-							</select>
+							{#if canSetRank(data.user, account.id, account.guild_rank)}
+								<select
+									aria-label={`${account.username}'s rank`}
+									value={account.guild_rank}
+									disabled={ranking !== null}
+									onchange={(event) => setRank(account, event.currentTarget.value as Rank)}
+								>
+									{#each rankChoices(data.user) as rank (rank)}
+										<option value={rank}>{RANK_LABEL[rank]}</option>
+									{/each}
+								</select>
+							{:else}
+								{RANK_LABEL[account.guild_rank]}
+							{/if}
 						</td>
 						<td>
 							{@render sign_in(connected(account, 'battlenet'))}

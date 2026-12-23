@@ -10,6 +10,9 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	// Linking accounts, pointing a role at another, and giving the leader's or officers' role are
+	// only superusers': whoever holds a linked Discord account can sign in as the member.
+	const superuser = $derived(data.user.is_superuser);
 	let checking = $state(false);
 
 	async function recheck() {
@@ -237,7 +240,9 @@
 	}
 
 	/** The bot's roles that are in the server, which can be given. */
-	const givable = $derived(report?.roles.filter((r) => r.id) ?? []);
+	const givable = $derived(
+		report?.roles.filter((r) => r.id && (superuser || !r.wants_administrator)) ?? []
+	);
 
 	/** The bot's roles, categories, and announcements channels the server lacks. */
 	const missing = $derived(
@@ -573,13 +578,13 @@
 				The bot's roles, top to bottom, as they should stand in Server Settings, Roles, with Officer
 				right under Leader (no other role between them). Holders: everyone in the server with the
 				role. Linked: members in the server, linked to the site, whose rank calls for it (how many
-				should hold it). The bot makes none on its own: Create missing makes them. Change points one
-				at another of the server's roles instead, by its id (right-click the role in Server
-				Settings, Roles, and Copy Role ID): it is not renamed, and the one it had stays as it is;
-				Rename gives it the bot's name. The leader's and officers' roles should have Discord's
-				Administrator permission: Give Administrator adds it, keeping whatever else they allow. Each
-				role has its level's color (the game's item qualities, blood red for raiders, and a faded
-				red for trials): Fix colors sets them.
+				should hold it). The bot makes none on its own: Create missing makes them. Change
+				(superusers only) points one at another of the server's roles instead, by its id
+				(right-click the role in Server Settings, Roles, and Copy Role ID): it is not renamed, and
+				the one it had stays as it is; Rename gives it the bot's name. The leader's and officers'
+				roles should have Discord's Administrator permission: Give Administrator adds it, keeping
+				whatever else they allow. Each role has its level's color (the game's item qualities, blood
+				red for raiders, and a faded red for trials): Fix colors sets them.
 			</p>
 			{#if fixed === 'roles'}<Alert variant="success">The roles are in order.</Alert>{/if}
 			{#if fixed?.startsWith('rename/')}<Alert variant="success">The role is renamed.</Alert>{/if}
@@ -672,16 +677,18 @@
 									{#if role.id}<code class="id">{role.id}</code>{:else}<span class="tag warn"
 											>Missing</span
 										>{/if}
-									<Button
-										size="small"
-										variant="secondary"
-										disabled={fixing !== null}
-										onclick={() => {
-											editingRole = role.key;
-											roleId = role.id ?? '';
-											roleSaved = null;
-										}}>Change</Button
-									>
+									{#if superuser}
+										<Button
+											size="small"
+											variant="secondary"
+											disabled={fixing !== null}
+											onclick={() => {
+												editingRole = role.key;
+												roleId = role.id ?? '';
+												roleSaved = null;
+											}}>Change</Button
+										>
+									{/if}
 								{/if}
 							</td>
 							<td>
@@ -1131,8 +1138,8 @@
 				an account.
 			</p>
 			<p class="muted">
-				Change a placeholder's rank with its picker. To move one to a site account, pick the account
-				and link it: the account takes the rank and the placeholder goes.
+				Change a placeholder's rank with its picker. To move one to a site account, a superuser
+				picks the account and links it: the account takes the rank and the placeholder goes.
 			</p>
 			{@render placeholderOutcome()}
 			{@render linkOutcome()}
@@ -1148,7 +1155,7 @@
 								{#if !person.in_server}<span class="tag">Not in the server</span>{/if}
 							</div>
 							{@render placeholderPicker(person, person.rank)}
-							{@render linkPicker(person)}
+							{#if superuser}{@render linkPicker(person)}{/if}
 						</li>
 					{/each}
 				</ul>
@@ -1183,10 +1190,10 @@
 			</div>
 			<p class="muted">
 				People in the server holding one of the bot's roles who have neither linked Discord on the
-				site nor a placeholder rank: the unaccounted. Link one to their account here, as if they had
-				linked it themselves, or give them a placeholder rank. The purge takes the bot's roles from
-				everyone still listed, all but Leader and Officer, which run the server and are taken by
-				hand; their other roles stay, and nobody is removed from the server.
+				site nor a placeholder rank: the unaccounted. Give them a placeholder rank, or have a
+				superuser link one to their account here, as if they had linked it themselves. The purge
+				takes the bot's roles from everyone still listed, all but Leader and Officer, which run the
+				server and are taken by hand; their other roles stay, and nobody is removed from the server.
 			</p>
 			{@render linkOutcome()}
 			{#if purged !== null}
@@ -1219,7 +1226,7 @@
 								{/each}
 							</div>
 							{@render placeholderPicker(person, null)}
-							{@render linkPicker(person)}
+							{#if superuser}{@render linkPicker(person)}{/if}
 						</li>
 					{/each}
 				</ul>
@@ -1230,7 +1237,7 @@
 			<h2>Everyone in the server</h2>
 			<p class="muted">
 				Everyone in the server, by how they stand with the site, with their roles top first. Anyone
-				not linked can be linked to their account here, and a link taken off again.
+				not linked can be linked to their account here, and a link taken off again, by a superuser.
 			</p>
 			{#each groups as group (group.title)}
 				<details class="group">
@@ -1255,7 +1262,7 @@
 											<span class="tag extra">{role}</span>
 										{/each}
 									</div>
-									{#if person.username}
+									{#if person.username && superuser}
 										<ConfirmButton
 											size="small"
 											disabled={fixing !== null}
@@ -1265,9 +1272,9 @@
 										>
 											Unlink
 										</ConfirmButton>
-									{:else if !group.bots}
+									{:else if !person.username && !group.bots}
 										{@render placeholderPicker(person, person.placeholder)}
-										{@render linkPicker(person)}
+										{#if superuser}{@render linkPicker(person)}{/if}
 									{/if}
 								</li>
 							{/each}

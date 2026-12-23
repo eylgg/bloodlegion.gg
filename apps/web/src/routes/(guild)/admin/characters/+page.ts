@@ -5,8 +5,8 @@ import { api, statusFrom } from '$lib/api';
 
 /** Every character on the site, guilded or not. */
 export const load: PageLoad = async ({ parent, fetch }) => {
-	const { user } = await parent();
-	if (!user.is_superuser) error(403, 'Only admins see every character.');
+	const { officer } = await parent();
+	if (!officer) error(403, 'Only officers see every character.');
 	try {
 		return { characters: await api.get<AdminCharacter[]>('/api/admin/characters', { fetch }) };
 	} catch (err) {

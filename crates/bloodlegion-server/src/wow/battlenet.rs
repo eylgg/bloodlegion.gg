@@ -15,7 +15,7 @@ use time::{OffsetDateTime, serde::iso8601};
 use super::{Character, Ruleset};
 use crate::auth::providers::ProviderId;
 use crate::characters::Sex;
-use crate::extract::{Admin, SameOrigin};
+use crate::extract::{Officer, SameOrigin};
 use crate::users::UserId;
 use crate::{Result, State};
 
@@ -428,8 +428,8 @@ pub async fn list(pool: &PgPool) -> sqlx::Result<Vec<Listed>> {
 }
 
 /// `GET /api/admin/battlenet-characters`: the characters Battle.net listings linked or added.
-/// Superusers only.
-async fn list_all(state: State, _admin: Admin) -> Result<Json<Vec<Listed>>> {
+/// Officers only.
+async fn list_all(state: State, _officer: Officer) -> Result<Json<Vec<Listed>>> {
     Ok(Json(list(&state.pool).await?))
 }
 
@@ -561,11 +561,11 @@ fn unusable(
     ))
 }
 
-/// `POST /api/admin/users/{id}/battlenet-sync`: [`sync_user`]. Superusers only.
+/// `POST /api/admin/users/{id}/battlenet-sync`: [`sync_user`]. Officers only.
 async fn sync_one(
     state: State,
     _: SameOrigin,
-    _admin: Admin,
+    _officer: Officer,
     Path(id): Path<UserId>,
 ) -> Result<Json<Vec<AccountRead>>> {
     Ok(Json(sync_user(&state, id).await?))

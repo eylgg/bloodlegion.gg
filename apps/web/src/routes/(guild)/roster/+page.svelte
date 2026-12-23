@@ -136,9 +136,9 @@
 
 	const shown = $derived(sorted(filtered.filter(matches)));
 
-	// Accounts with no characters yet (mostly new sign-ups), for the administrator to rank.
+	// Accounts with no characters yet (mostly new sign-ups), for officers to rank.
 	const withoutCharacters = $derived(
-		data.user.is_superuser
+		data.officer
 			? data.members
 					.filter((m) => !characters.some((c) => c.user_id === m.id))
 					.toSorted((a, b) => a.username.localeCompare(b.username))
@@ -349,9 +349,10 @@
 </div>
 
 <p class="muted">
-	{shown.length} of {guilded.length}{#if data.user.is_superuser}&nbsp;· characters out of the guild
-		are on <a href={resolve('/admin/characters')}>Characters</a>, and players whose rank is not
-		their characters' in game on <a href={resolve('/admin')}>Administration</a>{/if}
+	{shown.length} of {guilded.length}{#if data.officer}&nbsp;· characters out of the guild are on <a
+			href={resolve('/admin/characters')}>Characters</a
+		>, and players whose rank is not their characters' in game on
+		<a href={resolve('/admin')}>Administration</a>{/if}
 </p>
 
 {@render table(shown)}

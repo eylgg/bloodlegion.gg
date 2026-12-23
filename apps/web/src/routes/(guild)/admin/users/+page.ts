@@ -5,8 +5,8 @@ import { api, statusFrom } from '$lib/api';
 
 /** Every account, with the Battle.net and Discord accounts linked to it. */
 export const load: PageLoad = async ({ parent, fetch }) => {
-	const { user } = await parent();
-	if (!user.is_superuser) error(403, 'Only admins see the users.');
+	const { officer } = await parent();
+	if (!officer) error(403, 'Only officers see the users.');
 	try {
 		return { accounts: await api.get<AdminAccount[]>('/api/admin/users', { fetch }) };
 	} catch (err) {

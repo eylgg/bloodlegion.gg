@@ -2,7 +2,7 @@
 //! it), with the name the guild gives each (only the game shows it: the addon sends it) and the
 //! site rank each stands for, so a member whose rank on the site differs from their characters' in
 //! game can be pointed out. A rank is matched the first time an upload sees it ([`guess`]: rank 0,
-//! or exactly a site rank's name); a superuser changes it, or leaves it out of the comparison (an
+//! or exactly a site rank's name); an officer changes it, or leaves it out of the comparison (an
 //! alt rank). Renaming a rank in game keeps its site rank.
 
 use axum::Json;
@@ -10,12 +10,12 @@ use axum::extract::Path;
 use sqlx::PgPool;
 
 use super::{CharacterError, external};
-use crate::extract::{Admin, SameOrigin};
+use crate::extract::{Officer, SameOrigin};
 use crate::guild::Rank;
 use crate::users::UserId;
 use crate::{Result, State};
 
-/// The site rank a rank in game stands for until a superuser says otherwise: the guild master
+/// The site rank a rank in game stands for until an officer says otherwise: the guild master
 /// (rank 0) is the leader, and a rank named exactly as a site rank ("Officer", in any case) is that
 /// rank. Anything else ("Raider Alt", "Core") is left out of the comparison.
 pub fn guess(name: &str, index: i16) -> Option<Rank> {
@@ -169,8 +169,8 @@ pub async fn mismatches(pool: &PgPool) -> sqlx::Result<Vec<Mismatch>> {
         .collect())
 }
 
-/// `GET /api/admin/rosters/ranks`: [`list`]. Superusers only.
-pub(super) async fn list_ranks(state: State, _admin: Admin) -> Result<Json<Vec<GameRank>>> {
+/// `GET /api/admin/rosters/ranks`: [`list`]. Officers only.
+pub(super) async fn list_ranks(state: State, _officer: Officer) -> Result<Json<Vec<GameRank>>> {
     Ok(Json(list(&state.pool).await?))
 }
 
@@ -180,11 +180,11 @@ pub(super) struct SiteRank {
 }
 
 /// `PUT /api/admin/rosters/ranks/{rank}`: `{ "site_rank": "officer" }`, or `null` to leave it
-/// out. Superusers only.
+/// out. Officers only.
 pub(super) async fn set_rank(
     state: State,
     _: SameOrigin,
-    _admin: Admin,
+    _officer: Officer,
     Path(rank): Path<i16>,
     Json(input): Json<SiteRank>,
 ) -> Result<Json<Vec<GameRank>>, CharacterError> {
@@ -192,8 +192,11 @@ pub(super) async fn set_rank(
     Ok(Json(list(&state.pool).await?))
 }
 
-/// `GET /api/admin/rosters/rank-mismatches`: [`mismatches`]. Superusers only.
-pub(super) async fn list_mismatches(state: State, _admin: Admin) -> Result<Json<Vec<Mismatch>>> {
+/// `GET /api/admin/rosters/rank-mismatches`: [`mismatches`]. Officers only.
+pub(super) async fn list_mismatches(
+    state: State,
+    _officer: Officer,
+) -> Result<Json<Vec<Mismatch>>> {
     Ok(Json(mismatches(&state.pool).await?))
 }
 

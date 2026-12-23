@@ -63,7 +63,7 @@
 
 <div class="page-head">
 	<div>
-		<p class="kicker">Superusers only</p>
+		<p class="kicker">Officers only</p>
 		<h1>Administration</h1>
 	</div>
 </div>
@@ -134,7 +134,20 @@
 
 <RankMismatches mismatches={data.mismatches} />
 
-<DiscordSettings settings={data.discord} />
+{#if data.discord}
+	<DiscordSettings settings={data.discord} />
+{:else}
+	<section class="panel">
+		<div class="head">
+			<h2>Discord server</h2>
+			<Button href={resolve('/admin/discord')} variant="secondary" size="small">Check</Button>
+		</div>
+		<p class="muted">
+			How the guild's Discord server stands against the site: its roles, categories, channels, and
+			who holds what, with a button to fix each.
+		</p>
+	</section>
+{/if}
 
 <section class="panel">
 	<div class="head">

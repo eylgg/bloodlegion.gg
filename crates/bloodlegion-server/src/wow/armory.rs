@@ -232,11 +232,11 @@ struct CheckInput {
 }
 
 /// `POST /api/admin/armory-check`: every character against the armory, filling in what the site
-/// lacks when `fill`. Superusers only.
+/// lacks when `fill`. Officers only.
 async fn check_all(
     state: State,
     _: crate::extract::SameOrigin,
-    _admin: crate::extract::Admin,
+    _officer: crate::extract::Officer,
     axum::Json(input): axum::Json<CheckInput>,
 ) -> crate::Result<axum::Json<Vec<Checked>>> {
     Ok(axum::Json(check(&state, input.fill).await?))

@@ -5,8 +5,8 @@ import { api, statusFrom } from '$lib/api';
 
 /** The latest rosters the Blood Legion client sent, with what each changed. */
 export const load: PageLoad = async ({ parent, fetch }) => {
-	const { user } = await parent();
-	if (!user.is_superuser) error(403, 'Only admins see the roster uploads.');
+	const { officer } = await parent();
+	if (!officer) error(403, 'Only officers see the roster uploads.');
 	try {
 		const [uploads, standing] = await Promise.all([
 			api.get<RosterUpload[]>('/api/admin/rosters', { fetch }),

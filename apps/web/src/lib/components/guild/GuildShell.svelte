@@ -26,13 +26,13 @@
 					{ href: resolve('/availability'), label: 'Availability' }
 				]
 			: []),
-		// The officers' and the superusers' own pages, after everyone's and in red, so they read as
+		// The officers' own pages, after everyone's and in red, so they read as
 		// a corner of their own rather than guild pages.
 		...(member && officer
-			? [{ href: resolve('/planner'), label: 'Planner', restricted: true }]
-			: []),
-		...(user.is_superuser
-			? [{ href: resolve('/admin'), label: 'Administration', restricted: true }]
+			? [
+					{ href: resolve('/planner'), label: 'Planner', restricted: true },
+					{ href: resolve('/admin'), label: 'Administration', restricted: true }
+				]
 			: [])
 	]);
 

@@ -3,7 +3,7 @@ use axum::http::StatusCode;
 use axum::routing::{get, put};
 use axum::{Json, Router};
 
-use crate::extract::{Admin, GuildMember, SameOrigin};
+use crate::extract::{GuildMember, Officer, SameOrigin};
 use crate::users::UserId;
 use crate::{Result, State};
 
@@ -36,11 +36,11 @@ async fn settings(state: State, _user: GuildMember) -> Result<Json<Settings>> {
     Ok(Json(super::settings(&state.pool).await?))
 }
 
-/// `PUT /api/guild`: superusers only.
+/// `PUT /api/guild`: officers only.
 async fn set_settings(
     state: State,
     _: SameOrigin,
-    _admin: Admin,
+    _officer: Officer,
     Json(input): Json<Settings>,
 ) -> Result<Json<Settings>, GuildError> {
     Ok(Json(super::set_settings(&state.pool, &input).await?))

@@ -46,7 +46,7 @@
 
 <div class="page-head">
 	<div>
-		<p class="kicker">Superusers only</p>
+		<p class="kicker">Officers only</p>
 		<h1>Characters</h1>
 	</div>
 </div>

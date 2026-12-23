@@ -13,7 +13,7 @@ use super::layout::Access;
 use super::link::{self, LinkError};
 use super::markdown::{self, Mentions};
 use super::placeholder;
-use crate::extract::{Admin, SameOrigin};
+use crate::extract::{Admin, Officer, SameOrigin};
 use crate::guild::Rank;
 use crate::users::User;
 use crate::users::UserId;
@@ -222,69 +222,69 @@ async fn check_token(token: &str) -> Result<(), SettingsError> {
     }
 }
 
-/// `GET /api/admin/discord/check`: superusers only. How the bot and the server stand, and where
+/// `GET /api/admin/discord/check`: officers only. How the bot and the server stand, and where
 /// the server's roles differ from the site's ranks (see `check`), read from Discord now.
-async fn role_check(state: State, _admin: Admin) -> Result<Json<Overview>> {
+async fn role_check(state: State, _officer: Officer) -> Result<Json<Overview>> {
     Ok(Json(check::overview(&state).await?))
 }
 
-/// `POST /api/admin/discord/fix/categories`: superusers only. Puts the bot's categories in order
+/// `POST /api/admin/discord/fix/categories`: officers only. Puts the bot's categories in order
 /// (see `order`); nothing else moves.
 async fn fix_categories(
     state: State,
     _: SameOrigin,
-    _admin: Admin,
+    _officer: Officer,
 ) -> Result<StatusCode, FixError> {
     fix::fix_categories(&state).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `POST /api/admin/discord/fix/roles`: superusers only. Puts the bot's roles in order (see
+/// `POST /api/admin/discord/fix/roles`: officers only. Puts the bot's roles in order (see
 /// `order`); nothing else moves.
-async fn fix_roles(state: State, _: SameOrigin, _admin: Admin) -> Result<StatusCode, FixError> {
+async fn fix_roles(state: State, _: SameOrigin, _officer: Officer) -> Result<StatusCode, FixError> {
     fix::fix_roles(&state).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `POST /api/admin/discord/fix/create`: superusers only. Makes the bot's roles, categories, and
+/// `POST /api/admin/discord/fix/create`: officers only. Makes the bot's roles, categories, and
 /// announcements channels the server lacks (see `fix`).
 async fn create_channels(
     state: State,
     _: SameOrigin,
-    _admin: Admin,
+    _officer: Officer,
 ) -> Result<StatusCode, FixError> {
     fix::create_channels(&state).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `POST /api/admin/discord/fix/announcements`: superusers only. Moves the announcements channels
+/// `POST /api/admin/discord/fix/announcements`: officers only. Moves the announcements channels
 /// to the top of the list under their own names (see `fix`).
 async fn fix_announcements(
     state: State,
     _: SameOrigin,
-    _admin: Admin,
+    _officer: Officer,
 ) -> Result<StatusCode, FixError> {
     fix::fix_announcements(&state).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `POST /api/admin/discord/fix/permissions`: superusers only. Sets the bot's permission entries on
+/// `POST /api/admin/discord/fix/permissions`: officers only. Sets the bot's permission entries on
 /// its categories and announcements channels where they differ (see `fix`).
 async fn fix_permissions(
     state: State,
     _: SameOrigin,
-    _admin: Admin,
+    _officer: Officer,
 ) -> Result<StatusCode, FixError> {
     fix::fix_permissions(&state).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `POST /api/admin/discord/fix/sync/{channel}`: superusers only. Syncs a channel in one of the
+/// `POST /api/admin/discord/fix/sync/{channel}`: officers only. Syncs a channel in one of the
 /// bot's categories with it again (see `fix`).
 async fn sync_channel(
     state: State,
     _: SameOrigin,
-    _admin: Admin,
+    _officer: Officer,
     Path(channel): Path<String>,
 ) -> Result<StatusCode, FixError> {
     let channel = channel
@@ -308,12 +308,13 @@ pub struct Given {
     pub given: usize,
 }
 
-/// `POST /api/admin/discord/fix/give`: superusers only. Gives one of the bot's roles to everyone
-/// holding another of the server's roles (see `fix`); takes none away.
+/// `POST /api/admin/discord/fix/give`: officers only. Gives one of the bot's roles to everyone
+/// holding another of the server's roles (see `fix`); takes none away. The leader's and officers'
+/// roles, which run the Discord server, only a superuser gives.
 async fn give_role(
     state: State,
     _: SameOrigin,
-    _admin: Admin,
+    officer: Officer,
     Json(input): Json<GiveInput>,
 ) -> Result<Json<Given>, FixError> {
     let from = input
@@ -324,16 +325,19 @@ async fn give_role(
         .into_iter()
         .find(|access| access.key() == input.to)
         .ok_or(Error::External(FixError::RoleMissing))?;
+    if to.is_administrator() && !officer.is_superuser {
+        return Err(Error::External(FixError::SuperusersOnly));
+    }
     let given = fix::give_role(&state, from, to).await?;
     Ok(Json(Given { given }))
 }
 
-/// `POST /api/admin/discord/fix/administrators`: superusers only. Gives the leader's and officers'
+/// `POST /api/admin/discord/fix/administrators`: officers only. Gives the leader's and officers'
 /// roles Administrator where they lack it (see `fix`).
 async fn fix_administrators(
     state: State,
     _: SameOrigin,
-    _admin: Admin,
+    _officer: Officer,
 ) -> Result<StatusCode, FixError> {
     fix::fix_administrators(&state).await?;
     Ok(StatusCode::NO_CONTENT)
@@ -345,41 +349,45 @@ pub struct Changed {
     pub changed: usize,
 }
 
-/// `POST /api/admin/discord/fix/members/give`: superusers only. Gives linked members in the server
+/// `POST /api/admin/discord/fix/members/give`: officers only. Gives linked members in the server
 /// their rank's role where they lack it (see `fix`).
 async fn give_member_roles(
     state: State,
     _: SameOrigin,
-    _admin: Admin,
+    _officer: Officer,
 ) -> Result<Json<Changed>, FixError> {
     let changed = fix::fix_member_roles(&state, fix::MemberFix::Give).await?;
     Ok(Json(Changed { changed }))
 }
 
-/// `POST /api/admin/discord/fix/members/take`: superusers only. Takes from linked members the bot's
+/// `POST /api/admin/discord/fix/members/take`: officers only. Takes from linked members the bot's
 /// roles their ranks do not call for (see `fix`).
 async fn take_member_roles(
     state: State,
     _: SameOrigin,
-    _admin: Admin,
+    _officer: Officer,
 ) -> Result<Json<Changed>, FixError> {
     let changed = fix::fix_member_roles(&state, fix::MemberFix::Take).await?;
     Ok(Json(Changed { changed }))
 }
 
-/// `POST /api/admin/discord/fix/colors`: superusers only. Gives the bot's roles their levels'
+/// `POST /api/admin/discord/fix/colors`: officers only. Gives the bot's roles their levels'
 /// colors where they differ (see `fix`).
-async fn fix_colors(state: State, _: SameOrigin, _admin: Admin) -> Result<StatusCode, FixError> {
+async fn fix_colors(
+    state: State,
+    _: SameOrigin,
+    _officer: Officer,
+) -> Result<StatusCode, FixError> {
     fix::fix_colors(&state).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `POST /api/admin/discord/fix/rename/{key}`: superusers only. Renames the bot's role for that
+/// `POST /api/admin/discord/fix/rename/{key}`: officers only. Renames the bot's role for that
 /// level (`role:officer`) to the bot's own name for it (see `fix`).
 async fn rename_role(
     state: State,
     _: SameOrigin,
-    _admin: Admin,
+    _officer: Officer,
     Path(key): Path<String>,
 ) -> Result<StatusCode, FixError> {
     let access = Access::ALL
@@ -427,7 +435,8 @@ pub struct LinkInput {
 }
 
 /// `POST /api/admin/discord/links`: superusers only. Links a Discord account to a member who has
-/// not linked it themselves (see `link`).
+/// not linked it themselves (see `link`). Not officers: whoever holds the Discord account can then
+/// sign in as the member, a superuser included.
 async fn link_account(
     state: State,
     _: SameOrigin,
@@ -450,10 +459,10 @@ async fn unlink_account(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `POST /api/admin/discord/fix/purge`: superusers only. Takes the bot's roles (but the leader's
+/// `POST /api/admin/discord/fix/purge`: officers only. Takes the bot's roles (but the leader's
 /// and officers') from everyone in the server with neither a linked account nor a placeholder rank
 /// (see `fix`).
-async fn purge(state: State, _: SameOrigin, _admin: Admin) -> Result<Json<Changed>, FixError> {
+async fn purge(state: State, _: SameOrigin, _officer: Officer) -> Result<Json<Changed>, FixError> {
     let changed = fix::purge(&state).await?;
     Ok(Json(Changed { changed }))
 }
@@ -464,24 +473,24 @@ pub struct PlaceholderInput {
     rank: Rank,
 }
 
-/// `PUT /api/admin/discord/placeholders/{discord_id}`: superusers only. Sets the placeholder rank
+/// `PUT /api/admin/discord/placeholders/{discord_id}`: officers only. Sets the placeholder rank
 /// of a Discord account linked to no one (see `placeholder`).
 async fn set_placeholder(
     state: State,
     _: SameOrigin,
-    admin: Admin,
+    officer: Officer,
     Path(discord_id): Path<String>,
     Json(input): Json<PlaceholderInput>,
 ) -> Result<StatusCode, LinkError> {
-    placeholder::set(&state, &discord_id, input.rank, admin.id).await?;
+    placeholder::set(&state, &discord_id, input.rank, officer.id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `DELETE /api/admin/discord/placeholders/{discord_id}`: superusers only. Removes it.
+/// `DELETE /api/admin/discord/placeholders/{discord_id}`: officers only. Removes it.
 async fn remove_placeholder(
     state: State,
     _: SameOrigin,
-    _admin: Admin,
+    _officer: Officer,
     Path(discord_id): Path<String>,
 ) -> Result<StatusCode, LinkError> {
     placeholder::remove(&state, &discord_id).await?;
@@ -492,7 +501,7 @@ pub fn router() -> Router<State> {
     Router::new().route("/announcements", get(latest))
 }
 
-/// The superusers' routes, under `/api/admin`.
+/// The Administration pages' routes, under `/api/admin`.
 pub fn admin_router() -> Router<State> {
     Router::new()
         .route("/announcements/{id}/hidden", axum::routing::put(set_hidden))

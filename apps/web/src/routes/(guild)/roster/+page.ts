@@ -4,15 +4,15 @@ import type { GuildCharacter, Member, NotAddedMember } from '$lib/types';
 import { api, statusFrom } from '$lib/api';
 
 export const load: PageLoad = async ({ parent, fetch }) => {
-	const { officer, user } = await parent();
+	const { officer } = await parent();
 	try {
 		const [characters, members, notAdded] = await Promise.all([
 			api.get<GuildCharacter[]>('/api/characters', { fetch }),
-			// Officers pick from them who plays a character, and the administrator sees the
-			// accounts with no characters yet.
+			// Officers pick from them who plays a character, and see the accounts with no
+			// characters yet.
 			api.get<Member[]>('/api/guild/members', { fetch }),
-			// The roster members uploads could not add, for the administrator to add by hand.
-			user.is_superuser
+			// The roster members uploads could not add, for officers to add by hand.
+			officer
 				? api.get<NotAddedMember[]>('/api/admin/rosters/not-added', { fetch })
 				: ([] as NotAddedMember[])
 		]);

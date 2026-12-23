@@ -1,4 +1,4 @@
-//! The role check, for a superuser: how the bot and the server stand, and where the server's roles
+//! The role check, for the officers: how the bot and the server stand, and where the server's roles
 //! differ from the site's ranks. The bot hands out no roles on its own, so this is how someone finds
 //! who needs one: linked members not in the server or without their rank's role (or with another of the
 //! bot's besides), and people holding one of the bot's roles with no linked account. It also

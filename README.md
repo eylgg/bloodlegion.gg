@@ -234,23 +234,23 @@ the changes.
   the member's: on their page, and **on the roster only once a roster upload names it** (Guilded),
   like every character (`wow::battlenet`). One Battle.net stops listing is unlinked from the account
   (keeping the game's id), and removed if no roster upload ever named it and it never raided or won
-  loot. Superusers see them all under Battle.net characters (`/admin/battlenet`), each marked
+  loot. Officers see them all under Battle.net characters (`/admin/battlenet`), each marked
   Guilded or not. **A sign-in is the only way the site
   learns a character's Battle.net account** (`battlenet_subject`, with `battlenet_seen_at` the time
   it was last read): a roster upload knows only the character's own id (from its GUID), and an
   officer giving a character to a member is the site's say.
-  Superusers can also read a member's characters without waiting for a sign-in (Users → Read
+  Officers can also read a member's characters without waiting for a sign-in (Users → Read
   characters, `POST /api/admin/users/{id}/battlenet-sync`), with the token from their last
   sign-in, which Battle.net keeps good for about a day. Members who signed in before the read went
   live are listed by `bloodlegion-server users battlenet-unread`, and `--sign-out` signs out their
   sessions so their next visit is a fresh Battle.net sign-in that reads them.
-- **Users**: superusers see every account (Administration → Users, `/admin/users`;
+- **Users**: officers see every account (Administration → Users, `/admin/users`;
   `GET /api/admin/users`) with the Battle.net and Discord accounts it signed in with (a BattleTag,
   a Discord username) and every character linked to it (in their class colors, each linking to
   its page, with its level and Main and Guilded badges), filtered to those with no
   Battle.net or no Discord. They rename an account there (`PUT /api/admin/users/{id}/username`),
   under signup's rules (`users::admin`).
-- **Characters**: superusers see every character (Administration → Characters,
+- **Characters**: officers see every character (Administration → Characters,
   `/admin/characters`; `GET /api/admin/characters`, `characters::admin`), guilded or not and
   played or not, with its player, its rank in game, when a Battle.net sign-in last listed it, and
   Main and Guilded badges, filtered to those guilded, not guilded, or nobody's. The roster page
@@ -265,7 +265,7 @@ the changes.
   shows no link and the check lists those apart, under "Below level 10".
   The same profile is in the API (`/profile/wow/character/eyl-gg`, `profile-forever-us`), read with
   the site's own token from the `battlenet` sign-in client (client credentials): level, class,
-  race, sex, ruleset, and guild. Superusers check every character on the roster against it
+  race, sex, ruleset, and guild. Officers check every character on the roster against it
   (Administration → Armory check, `/admin/armory`; `POST /api/admin/armory-check`, or
   `bloodlegion-server characters armory-check [--fill]`; `characters armory <eyl-gg> [--raw]` shows
   one): it lists where the site and the armory differ and the characters the armory does not have,
@@ -281,7 +281,7 @@ the changes.
   yet (below level 10) stays unknown until an armory fill, or an officer picks it. The one
   exception is the guild's roster: its characters are on the guild's realm, so those a roster
   upload names take the guild's ruleset (Administration's "Ruleset", `guild_settings.ruleset`,
-  unknown until a superuser sets it) when nobody knows theirs, on every upload and when the
+  unknown until an officer sets it) when nobody knows theirs, on every upload and when the
   setting is saved.
 - **Raids** are one night in a zone, with the characters who came and the loot they won. The zones,
   their sizes, and their bosses are a file in the repository
@@ -290,7 +290,11 @@ the changes.
   every migrate like the item snapshot below. A raid's start is stored as local time (`starts_local`, the guild's clock: 8 PM) with
   its time zone; the database derives the instant (`starts_at`). A raid keeps the zone it was
   scheduled in.
-- **Administration** (`/admin`, superusers): the guild's time zone (default `America/New_York`) and
+- **Administration** (`/admin` and the pages under it) is for the leader and officers as well as
+  superusers. Only superusers set the Discord bot's token and server, link or unlink someone else's
+  Discord account (whoever holds a linked account can sign in as that member), point one of the
+  bot's roles at another, give the Leader or Officer role in bulk, or manage accounts and sign-in
+  providers. Site ranks keep their own rules (above). It holds the guild's time zone (default `America/New_York`) and
   the time raids usually start (default 20:00), which a new raid is scheduled in and defaults to.
 - **The raid builder**, on each raid's page: the raid's groups of five (two for the Barrow Deeps,
   four for Hyjal Summit, eight for Onyxia's Lair), with the roster beside them. Everyone on a raid
@@ -412,7 +416,7 @@ the client keep them current:
    level, and Battle.net id, the guild's ruleset, nobody playing it until someone claims it or a
    Battle.net sign-in links it (no race or sex until someone records them: the roster has neither). The
    client lists what it added, and any member it could not (a name or class the site does not
-   take); those are also on the roster page for superusers ("Not added from the roster", from
+   take); those are also on the roster page for officers ("Not added from the roster", from
    `GET /api/admin/rosters/not-added`), each with an Add that fills in the character form, until a
    character of that name is on the site. **Only roster uploads say who is in the guild**: the
    latest upload gives every character it named, matched or added, the guild and rank in game it
@@ -429,25 +433,25 @@ the client keep them current:
    (`roster_uploads.records_ranks`) say who is in the guild. **The roster is the guild's
    characters**: one in the guild shows there for everyone, and races to 60 as a member's, even
    while nobody plays it on the site. Any other (a member's alt out of the guild,
-   a pug an officer recorded) is on its player's page, and superusers find them all under
+   a pug an officer recorded) is on its player's page, and officers find them all under
    Administration → Characters. Neither an officer
    adding a character nor a Battle.net sign-in changes it. **Ranks in game are matched to the
    site's** (`guild_ranks`, `characters::ranks`), one row per guild and rank number, with the
    guild's name for it (only the game shows the names, so the addon sends them) and the site rank
    it stands for: the rank a member of it holds on the site, which decides what they can do there.
    The site shows the numbers as the armory does, from 1 ("Rank 1" is the guild master, game rank
-   0), and a rank with no name yet by that number; it stores and sends the game's own. Superusers
+   0), and a rank with no name yet by that number; it stores and sends the game's own. Officers
    see the guild's ranks on Administration, under the guild ("Ranks in game": each rank's number
    and name, read-only, and what site rank it counts as, which several ranks can share). Each rank is matched the first time an upload sees it (rank 0 the leader; a rank
    named exactly as a site rank, "Officer" or "Raider" in any case, that rank; anything else, "Raider
-   Alt" or "Core" among them, not compared), and superusers change it there. Renaming a rank in game keeps its site rank. Administration then lists, under "Rank not as in game"
+   Alt" or "Core" among them, not compared), and officers change it there. Renaming a rank in game keeps its site rank. Administration then lists, under "Rank not as in game"
    (`GET /api/admin/rosters/rank-mismatches`), every member whose site rank is not the highest
    their characters in the guild stand for, and every member with a rank but no character in the
    guild. The site rank stays the account's and an officer changes it; nothing changes it on its
    own.
 
 4. **Each upload is recorded**: who sent it, when, every character it named, and every character
-   it changed, with the level and time at 60 before and after. Superusers see them under
+   it changed, with the level and time at 60 before and after. Officers see them under
    Administration → Roster uploads (`/admin/rosters`), headed by how many characters are in the
    guild and the upload that says so (`GET /api/admin/rosters/standing`), and can undo one with bad
    data. Undoing puts back the characters still as that upload left them (any changed since, by a
@@ -480,7 +484,7 @@ webhook, which no permission entry stops. The leader and officers can still post
 Administrators.
 
 It changes nothing in Discord on its own; on its own it only reads the server and mirrors
-#public-announcements. Every change is a button a superuser presses on the Discord page, and none
+#public-announcements. Every change is a button an officer presses on the Discord page, and none
 removes a role, category, or channel: a missing role, category, or announcements channel is made
 only with **Create missing**, and its permission entries are set only with **Set permissions**. A
 role or channel of the same name made by hand is taken over rather than doubled, and on its own
@@ -501,7 +505,7 @@ listed as unaccounted for, and the **Purge** button takes the bot's roles from a
 all but Leader and Officer, which run the server and are taken by hand. It removes nobody from the
 server and touches none of the server's other roles.
 
-The **Discord page** (`/admin/discord`, superusers) reads the server and shows how it stands, a
+The **Discord page** (`/admin/discord`, officers) reads the server and shows how it stands, a
 heading per check: the bot's state (running, since when, last seen, its last check and error); the
 server's people and bots, how many members linked Discord and are in it, and the posts kept from
 #public-announcements; its **roles** and **categories** with their Discord ids (each role with its

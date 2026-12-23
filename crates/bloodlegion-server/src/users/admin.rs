@@ -10,7 +10,7 @@ use sqlx::PgPool;
 use time::{OffsetDateTime, serde::iso8601};
 
 use super::{UserId, UsersError};
-use crate::extract::{Admin, SameOrigin};
+use crate::extract::{Officer, SameOrigin};
 use crate::guild::Rank;
 use crate::{Result, State};
 
@@ -30,7 +30,7 @@ pub struct Connection {
     pub disconnected_at: Option<OffsetDateTime>,
 }
 
-/// An account as the superusers' users page shows it.
+/// An account as the users page shows it.
 #[derive(Debug, serde::Serialize)]
 pub struct Account {
     pub id: UserId,
@@ -163,8 +163,8 @@ pub async fn list(pool: &PgPool) -> sqlx::Result<Vec<Account>> {
         .collect())
 }
 
-/// `GET /api/admin/users`. Superusers only.
-async fn list_all(state: State, _admin: Admin) -> Result<Json<Vec<Account>>, UsersError> {
+/// `GET /api/admin/users`. Officers only.
+async fn list_all(state: State, _officer: Officer) -> Result<Json<Vec<Account>>, UsersError> {
     Ok(Json(list(&state.pool).await.context("listing accounts")?))
 }
 
@@ -174,11 +174,11 @@ struct Rename {
 }
 
 /// `PUT /api/admin/users/{id}/username`: renames an account, under signup's rules
-/// ([`super::rename_user`]). Superusers only.
+/// ([`super::rename_user`]). Officers only.
 async fn rename(
     state: State,
     _: SameOrigin,
-    _admin: Admin,
+    _officer: Officer,
     Path(id): Path<UserId>,
     Json(input): Json<Rename>,
 ) -> Result<StatusCode, UsersError> {

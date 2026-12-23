@@ -9,9 +9,9 @@
 //! reads and only the Raid-Helper bot posts in (its sign-ups). And #wowhead-news, made by hand,
 //! which everyone reads and nobody posts in: Wowhead's news reaches it by a follow.
 //!
-//! The bot hands out roles only when a superuser asks (`fix`); the role check (`check`) lists who
+//! The bot hands out roles only when an officer asks (`fix`); the role check (`check`) lists who
 //! lacks theirs. Pure: the permission entries are worked out here, checked by `check`, and set by
-//! `fix` when a superuser asks.
+//! `fix` when an officer asks.
 
 use serenity::all::{
     ChannelId, PermissionOverwrite, PermissionOverwriteType, Permissions, RoleId, UserId,

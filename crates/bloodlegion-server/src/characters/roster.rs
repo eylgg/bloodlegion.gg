@@ -3,8 +3,8 @@
 //! (never lowers them: an older roster cannot undo a newer one) and keeps the earliest time each
 //! reached 60, so several officers' rosters only sharpen it.
 //!
-//! Each upload is recorded with who sent it and every character it changed, before and after, so a
-//! superuser can undo one with bad data (`undo`): the characters still as it left them get their
+//! Each upload is recorded with who sent it and every character it changed, before and after, so an
+//! officer can undo one with bad data (`undo`): the characters still as it left them get their
 //! old level back, and those changed since keep theirs.
 
 use anyhow::Context;
@@ -16,7 +16,7 @@ use time::{OffsetDateTime, serde::iso8601};
 
 use super::db::LevelChange;
 use super::{CharacterError, external};
-use crate::extract::{Admin, SameOrigin};
+use crate::extract::{Officer, SameOrigin};
 use crate::users::UserId;
 use crate::{Result, State};
 
@@ -336,7 +336,7 @@ pub async fn uploads(pool: &PgPool) -> Result<Vec<Upload>> {
         .collect())
 }
 
-/// A roster member an upload could not add, for the superusers to add by hand.
+/// A roster member an upload could not add, for the officers to add by hand.
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
 pub struct NotAdded {
     pub name: String,
@@ -386,7 +386,7 @@ pub async fn undo(pool: &PgPool, id: i64, by: UserId) -> Result<Undone, Characte
     })
 }
 
-/// The guild as the latest upload saw it, for the superusers.
+/// The guild as the latest upload saw it, for the officers.
 #[derive(Debug, serde::Serialize)]
 pub struct Standing {
     /// The latest upload that decides who is in the guild; `None` before any did.
@@ -430,32 +430,32 @@ pub async fn standing(pool: &PgPool) -> Result<Standing> {
     })
 }
 
-/// `GET /api/admin/rosters/standing`: [`standing`]. Superusers only.
-async fn get_standing(state: State, _admin: Admin) -> Result<Json<Standing>> {
+/// `GET /api/admin/rosters/standing`: [`standing`]. Officers only.
+async fn get_standing(state: State, _officer: Officer) -> Result<Json<Standing>> {
     Ok(Json(standing(&state.pool).await?))
 }
 
-/// `GET /api/admin/rosters`: the latest roster uploads. Superusers only.
-async fn list_uploads(state: State, _admin: Admin) -> Result<Json<Vec<Upload>>> {
+/// `GET /api/admin/rosters`: the latest roster uploads. Officers only.
+async fn list_uploads(state: State, _officer: Officer) -> Result<Json<Vec<Upload>>> {
     Ok(Json(uploads(&state.pool).await?))
 }
 
-/// `GET /api/admin/rosters/not-added`: the roster members still not on the site. Superusers only.
-async fn list_not_added(state: State, _admin: Admin) -> Result<Json<Vec<NotAdded>>> {
+/// `GET /api/admin/rosters/not-added`: the roster members still not on the site. Officers only.
+async fn list_not_added(state: State, _officer: Officer) -> Result<Json<Vec<NotAdded>>> {
     Ok(Json(not_added(&state.pool).await?))
 }
 
-/// `POST /api/admin/rosters/{id}/undo`: superusers only.
+/// `POST /api/admin/rosters/{id}/undo`: officers only.
 async fn undo_upload(
     state: State,
     _: SameOrigin,
-    admin: Admin,
+    officer: Officer,
     Path(id): Path<i64>,
 ) -> Result<Json<Undone>, CharacterError> {
-    Ok(Json(undo(&state.pool, id, admin.id).await?))
+    Ok(Json(undo(&state.pool, id, officer.id).await?))
 }
 
-/// The superusers' routes, under `/api/admin`.
+/// The Administration pages' routes, under `/api/admin`.
 pub fn admin_router() -> Router<State> {
     Router::new()
         .route("/rosters", get(list_uploads))

@@ -5,10 +5,13 @@ import { api, errorMessage } from '$lib/api';
 
 /** How the bot and the server stand, read from Discord now, and the site's accounts. */
 export const load: PageLoad = async ({ parent, fetch }) => {
-	const { user } = await parent();
-	if (!user.is_superuser) error(403, 'Only admins see the Discord check.');
+	const { officer, user } = await parent();
+	if (!officer) error(403, 'Only officers see the Discord check.');
 	// The accounts a Discord account can be linked to by hand; without them the page still shows.
-	const accounts = api.get<AdminAccount[]>('/api/admin/users', { fetch }).catch(() => []);
+	// Only superusers link them.
+	const accounts = user.is_superuser
+		? api.get<AdminAccount[]>('/api/admin/users', { fetch }).catch(() => [])
+		: [];
 	try {
 		return {
 			overview: await api.get<DiscordOverview>('/api/admin/discord/check', { fetch }),
